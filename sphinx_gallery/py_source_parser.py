@@ -61,8 +61,9 @@ def parse_source_file(filename: PathLikeStr) -> tuple[ast.Module | None, str]:
     node : AST node
     content : utf-8 encoded string
     """
-    # read_text automatically converts \r\n to \n
-    content = Path(filename).read_text(encoding="utf-8")
+    # read_text automatically converts \r\n to \n; utf-8-sig drops a leading
+    # byte order mark, which Python accepts but ast.parse on a str does not
+    content = Path(filename).read_text(encoding="utf-8-sig")
 
     try:
         node = ast.parse(content)
