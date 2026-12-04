@@ -35,7 +35,7 @@ def split_code_and_text_blocks(
         Always None.
     """
     file_conf: dict[str, Any] = {}  # not defined in .rst example files
-    content = Path(source_file).read_text(encoding="utf-8")
+    content = Path(source_file).read_text(encoding="utf-8-sig")
     blocks = [Block("text", content, 1)]
     node = None
 
