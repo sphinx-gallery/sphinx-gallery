@@ -1,3 +1,5 @@
+import pytest
+
 import sphinx_gallery.rst_source_parser as rsp
 
 sample_contents = """\
@@ -9,9 +11,10 @@ a single text block.
 """
 
 
-def test_split_code_and_text_blocks(tmp_path):
+@pytest.mark.parametrize("bom", [b"", b"\xef\xbb\xbf"])
+def test_split_code_and_text_blocks(tmp_path, bom):
     source_file = tmp_path / "source.rst"
-    source_file.write_text(sample_contents)
+    source_file.write_bytes(bom + sample_contents.encode())
 
     file_conf, blocks, node = rsp.split_code_and_text_blocks(source_file)
 

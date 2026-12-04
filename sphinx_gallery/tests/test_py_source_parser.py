@@ -16,6 +16,9 @@ def test_get_docstring_and_rest(unicode_sample, tmp_path, monkeypatch):
     docstring, rest, lineno, _ = sg._get_docstring_and_rest(unicode_sample)
     assert "Únicode" in docstring
     assert "heiß" in rest
+    # a UTF-8 byte order mark is valid Python, not a syntax error
+    unicode_sample.write_bytes(b"\xef\xbb\xbf" + unicode_sample.read_bytes())
+    assert sg._get_docstring_and_rest(unicode_sample)[:3] == (docstring, rest, lineno)
     # degenerate
     fname = tmp_path / "temp"
     fname.write_text('print("hello")\n')
