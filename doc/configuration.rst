@@ -359,13 +359,16 @@ Parsing and executing examples via matching patterns
 ====================================================
 
 By default, Sphinx-Gallery will **parse and add** all files with a ``.py``
-extension to the gallery, but only **execute** files beginning with ``plot_``.
+extension to the gallery, but only **execute** examples whose path contains a
+component beginning with ``plot``.
 These behaviors are controlled by the ``ignore_pattern``, ``filename_pattern``,
 and ``example_extensions`` entries, which have the default values::
 
+    import os
+    import re
+
     sphinx_gallery_conf = {
-        ...
-        'filename_pattern': '/plot_',
+        'filename_pattern': re.escape(os.sep) + "plot",
         'ignore_pattern': r'__init__\.py',
         'example_extensions': {'.py'}
     }
@@ -375,15 +378,18 @@ add them), you can change the ``ignore_pattern`` option.
 To choose which of the parsed and added Python scripts are actually
 executed, you can modify ``filename_pattern``. For example::
 
+    import os
+    import re
+
     sphinx_gallery_conf = {
-        ...
-        'filename_pattern': '/plot_compute_',
+        'filename_pattern': re.escape(os.sep) + 'plot_compute_',
     }
 
-will execute examples whose path contains ``/plot_compute_``. Both options accept
+will execute examples whose path contains a component beginning with
+``plot_compute_``. Both options accept
 `regular expressions`_. ``filename_pattern`` matches against the full path of
-the example. Use ``re.escape(os.sep)`` in place of ``'/'`` to match the path
-separator on the current operating system.
+the example. The examples use ``re.escape(os.sep)`` to match the path separator
+on the current operating system.
 
 ``ignore_pattern`` matches against the filename alone. For example,
 ``r'^skip_'`` omits files whose names start with ``skip_`` in any gallery
@@ -410,17 +416,21 @@ without this escape character.
 
 Similarly, to build only examples in a specific directory, you can do::
 
+    import os
+    import re
+
     sphinx_gallery_conf = {
-        ...
-        'filename_pattern': '/directory/plot_',
+        'filename_pattern': re.escape(os.sep) + 'directory' + re.escape(os.sep) + 'plot_',
     }
 
 Alternatively, you can skip executing some examples. For example, to skip
 building examples starting with ``plot_long_examples_``, you would do::
 
+    import os
+    import re
+
     sphinx_gallery_conf = {
-        ...
-        'filename_pattern': '/plot_(?!long_examples)',
+        'filename_pattern': re.escape(os.sep) + 'plot_(?!long_examples)',
     }
 
 As the patterns are parsed as `regular expressions`_, users are advised to
