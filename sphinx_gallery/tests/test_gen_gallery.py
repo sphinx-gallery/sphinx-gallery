@@ -266,6 +266,14 @@ def test_bad_css(sphinx_app_wrapper, err_class, err_match):
         sphinx_app_wrapper.create_sphinx_app()
 
 
+@pytest.mark.add_conf(content="sphinx_gallery_conf={'css': ['sg_gallery']}")
+def test_css_subset(sphinx_app_wrapper):
+    """Test that only the CSS files selected by 'css' are added."""
+    sphinx_app = sphinx_app_wrapper.create_sphinx_app()
+    css = [f for f, _ in sphinx_app.registry.css_files if f.startswith("sg_gallery")]
+    assert css == ["sg_gallery.css"]
+
+
 def test_bad_api():
     """Test that we raise an error for bad API usage arguments."""
     sphinx_gallery_conf = dict(api_usage_ignore=("foo",))
