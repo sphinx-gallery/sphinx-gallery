@@ -92,6 +92,7 @@ file, inside a ``sphinx_gallery_conf`` dictionary.
 - ``remove_config_comments`` (:ref:`removing_config_comments`)
 - ``show_signature`` (:ref:`show_signature`)
 - ``download_all_examples`` (:ref:`disable_all_scripts_download`)
+- ``css`` (:ref:`choosing_css_files`)
 
 **Miscellaneous**
 
@@ -2561,6 +2562,39 @@ The following CSS would display the images at 250x250px instead of the default
           ``(400, 280)`` (2.5x maximum specified by CSS) to ``(320, 224)``
           (2x maximum specified by CSS) in version 0.9.0. This is to
           prevent unnecessary over-sampling.
+
+.. _choosing_css_files:
+
+Choosing which CSS files to load
+================================
+
+Sphinx-Gallery ships its styling as several CSS files, and by default adds all
+of them to every HTML page. The ``css`` configuration selects which of them are
+added. It takes a list or tuple of names, each of which must be one of:
+
+- ``'sg_gallery'``: the core gallery styles (thumbnails, example output,
+  download buttons, code links, tags, etc.).
+- ``'sg_gallery-binder'``: the Binder and JupyterLite badges
+  (see :ref:`binder_links` and :ref:`jupyterlite`).
+- ``'sg_gallery-dataframe'``: tables produced by the HTML representation of
+  pandas dataframes.
+- ``'sg_gallery-rendered-html'``: other captured HTML output
+  (see :ref:`capture_repr`).
+
+The default is all four,
+``('sg_gallery', 'sg_gallery-binder', 'sg_gallery-dataframe', 'sg_gallery-rendered-html')``.
+Any other name raises an error. For example, if your theme already styles
+dataframes and HTML output, you could load only the core gallery styles::
+
+    sphinx_gallery_conf = {
+        ...
+        'css': ['sg_gallery'],
+    }
+
+An empty list loads none of them, so all styling is left to your own CSS.
+To change individual styles rather than drop a whole file, see
+:ref:`setting_thumbnail_size` for an example of overriding the defaults with
+your own CSS file.
 
 .. _min_reported_time:
 
