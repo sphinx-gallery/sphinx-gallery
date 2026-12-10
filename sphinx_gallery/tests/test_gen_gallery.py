@@ -1496,3 +1496,22 @@ def test_tags_in_index_html(sphinx_app_wrapper, tags):
     tag = tag.replace('"', "")
     # Also | is wrapped in it's own span, and @ is just silently dropped
     assert f"🏷 Tags: {tag}" in content
+
+
+@pytest.mark.add_conf(
+    content="""
+sphinx_gallery_conf = {'examples_dirs': 'src', 'gallery_dirs': 'ex'}
+man_pages = [('index', 'proj', 'proj', [], 1)]
+texinfo_documents = [('index', 'proj', 'proj', 'me', 'proj')]
+"""
+)
+@pytest.mark.add_file(
+    file={"index.rst": "Title\n=====\n\n.. image-sg:: /a.png\n   :alt: plot a\n"}
+)
+@pytest.mark.parametrize("builder", ["text", "man", "texinfo"])
+def test_image_sg_non_html_builders(sphinx_app_wrapper, builder):
+    """The image-sg node falls back to the builder's regular image handling."""
+    sphinx_app_wrapper.buildername = builder
+    app = sphinx_app_wrapper.build_sphinx_app()
+    out = "".join(p.read_text(encoding="utf-8") for p in Path(app.outdir).glob("*.*"))
+    assert "plot a" in out
