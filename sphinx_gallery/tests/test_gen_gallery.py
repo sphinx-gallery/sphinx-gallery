@@ -1397,6 +1397,31 @@ def test_create_jupyterlite_contents_with_modification(sphinx_app_wrapper):
 
 
 @pytest.mark.add_conf(
+    content="""
+sphinx_gallery_conf = {
+    'examples_dirs': 'src',
+    'gallery_dirs': 'ex',
+    'plot_gallery': False,
+    'download_all_examples': False,
+}
+"""
+)
+@pytest.mark.add_file(
+    file={"index.rst": "Title\n=====\n\n.. toctree::\n\n   ex/index\n"}
+)
+def test_latex_nested_sections(sphinx_app_wrapper):
+    """LaTeX should include each subsection once, followed by its examples."""
+    sphinx_app_wrapper.buildername = "latex"
+    app = sphinx_app_wrapper.build_sphinx_app()
+    tex = next(Path(app.outdir).glob("*.tex")).read_text(encoding="utf-8")
+    headings = re.findall(r"^\\(?:chapter|section|subsection)\{(.+?)\}", tex, re.M)
+    first = "The First Subsection Test Gallery"
+    second = "The Second Subsection Test Gallery"
+    assert headings.count(first) == headings.count(second) == 1
+    assert headings.index(first) < headings.index("F test") < headings.index(second)
+
+
+@pytest.mark.add_conf(
     content=r"""
 sphinx_gallery_conf = {
     'examples_dirs': 'src',
