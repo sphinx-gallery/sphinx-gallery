@@ -1368,8 +1368,9 @@ DOCSTRING = '"""\nTitle\n=====\n\nIntro.\n"""\n'
 )
 def test_split_parallel(gallery_conf, log_collector, fname, content, serial, n_warn):
     """Test that the in-file parallel flag is picked up as each parser would."""
-    Path(gallery_conf["examples_dir"], fname).write_text(content, encoding="utf-8")
-    got = sg._split_parallel([fname], gallery_conf["examples_dir"], gallery_conf)
+    examples_dir = Path(gallery_conf["examples_dir"])
+    (examples_dir / fname).write_text(content, encoding="utf-8")
+    got = sg._split_parallel([fname], examples_dir, gallery_conf)
     assert got == (([fname], []) if serial else ([], [fname]))
     assert log_collector.warning.call_count == n_warn
 

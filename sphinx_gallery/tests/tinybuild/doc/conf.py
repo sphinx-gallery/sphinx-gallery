@@ -9,6 +9,8 @@ class CustomSortKey:
     """Basically a clone of FilenameSortKey, for testing custom class sorters."""
 
     def __init__(self, src_dir):
+        # custom keys may do string operations on it, so it must not be a Path
+        assert isinstance(src_dir, str), type(src_dir)
         self.src_dir = src_dir
 
     def __call__(self, item):

@@ -463,7 +463,7 @@ def save_thumbnail(
     del thumbnail_number, thumbnail_path, image_path_template
     thumbnail_image_path, ext = _find_image_ext(image_path)
     # warn here rather than in the fallback below, which a cached thumb file skips
-    if thumbnail_path_used and not Path(thumbnail_image_path).exists():
+    if thumbnail_path_used and not thumbnail_image_path.exists():
         logger.warning(
             "sphinx_gallery_thumbnail_path '%s' not found for '%s', "
             "using default thumbnail.",
@@ -480,7 +480,7 @@ def save_thumbnail(
         "failing_thumbnail", True
     ):
         img = Path(glr_path_static()) / "broken_example.png"
-    elif Path(thumbnail_image_path).exists():
+    elif thumbnail_image_path.exists():
         img = thumbnail_image_path
     elif not thumb_file.exists():
         # create something to replace the thumbnail
@@ -506,14 +506,13 @@ def save_thumbnail(
 
 
 def _get_gallery_header(
-    dir_: PathLikeStr, gallery_conf: GalleryConfig, raise_error: bool = True
-) -> str | None:
+    dir_: Path, gallery_conf: GalleryConfig, raise_error: bool = True
+) -> Path | None:
     """Get gallery header from GALLERY_HEADER.[ext] or README.[ext] file.
 
     Returns `None` if user supplied an index.rst or no gallery header file
     found and `raise_error=False`.
     """
-    dir_ = Path(dir_)
     # First check if user supplies an index.rst and that index.rst is in the
     # copyfile regexp:
     if re.match(gallery_conf["copyfile_regex"], "index.rst"):
@@ -524,7 +523,7 @@ def _get_gallery_header(
     for fname in iter_gallery_header_filenames(gallery_conf):
         fpth = dir_ / fname
         if fpth.is_file():
-            return str(fpth)
+            return fpth
     if raise_error:
         extensions = list(
             sorted(
@@ -546,7 +545,7 @@ def _write_subsection_index(
     gallery_conf: GalleryConfig,
     user_index_rst: bool,
     is_subsection: bool,
-    target_dir: PathLikeStr,
+    target_dir: Path,
     index_content: str,
     toctree_filenames: list[str],
 ) -> str | None:
@@ -557,7 +556,6 @@ def _write_subsection_index(
     """
     index_path = None
     if gallery_conf["nested_sections"] and not user_index_rst and is_subsection:
-        target_dir = Path(target_dir)
         index_path = str(target_dir / "index.rst.new")
         head_ref = Path(os.path.relpath(target_dir, gallery_conf["src_dir"])).as_posix()
         with open(index_path, "w", **_W_KW) as findex:  # type: ignore [call-overload]
@@ -573,13 +571,11 @@ def _write_subsection_index(
 
 def _copy_non_example_files(
     gallery_conf: GalleryConfig,
-    src_dir: PathLikeStr,
-    header_fname: PathLikeStr | None,
-    target_dir: PathLikeStr,
+    src_dir: Path,
+    header_fname: Path | None,
+    target_dir: Path,
 ) -> None:
     """Copy non-example files to `target_dir`."""
-    src_dir = Path(src_dir)
-    target_dir = Path(target_dir)
     copyregex = gallery_conf["copyfile_regex"]
     if copyregex:
         listdir = [
@@ -587,7 +583,7 @@ def _copy_non_example_files(
         ]
         if header_fname:
             # Don't copy over the gallery_header file
-            listdir = [fname for fname in listdir if fname != Path(header_fname).name]
+            listdir = [fname for fname in listdir if fname != header_fname.name]
         for fname in listdir:
             src_file = src_dir / fname
             target_file = target_dir / fname
@@ -595,7 +591,7 @@ def _copy_non_example_files(
 
 
 def _split_parallel(
-    sorted_listdir: list[str], src_dir: PathLikeStr, gallery_conf: GalleryConfig
+    sorted_listdir: list[str], src_dir: Path, gallery_conf: GalleryConfig
 ) -> tuple[list[str], list[str]]:
     """Split examples into those that opt out of parallel execution, and the rest.
 
@@ -605,7 +601,7 @@ def _split_parallel(
     parallel_listdir = []
     for fname in sorted_listdir:
         parser, _ = _get_parser(fname, gallery_conf)
-        src_file = os.path.normpath(Path(src_dir, fname))
+        src_file = Path(os.path.normpath(src_dir / fname))
         # full parse rather than a cheaper regex over the file, so that we see exactly
         # the same file_conf as `generate_file_rst` (e.g. docstrings are excluded)
         file_conf = parser.split_code_and_text_blocks(src_file, return_node=True)[0]
@@ -751,7 +747,8 @@ def generate_dir_rst(
     results_by_fname = dict(zip(serial_listdir + parallel_listdir, results))
     for fname in sorted_listdir:
         intro, title, (t, mem), out_vars = results_by_fname[fname]
-        src_file = os.path.normpath(Path(src_dir, fname))
+        # str: a key of the gallery_conf dicts below and a field of ExampleCost
+        src_file = os.path.normpath(src_dir / fname)
         gallery_conf["titles"][src_file] = title
         # n.b. non-executable files have none of these three variables defined,
         # so the last conditional must be "elif" not just "else"
@@ -1624,6 +1621,8 @@ def generate_file_rst(
             Formatted string of the exception.
     """
     target_dir = Path(target_dir)
+    # str: matched against filename_pattern and handed to user code as
+    # block_vars["src_file"]
     src_file = os.path.normpath(Path(src_dir, fname))
     out_vars = dict()
     target_file = target_dir / fname
@@ -1661,7 +1660,7 @@ def generate_file_rst(
 
     base_image_name = Path(fname).stem
     image_fname = "sphx_glr_" + base_image_name + "_{0:03}.png"
-    image_path_template = str(image_dir / image_fname)
+    image_path_template = image_dir / image_fname
 
     script_vars = {
         "execute_script": executable,
@@ -1724,13 +1723,13 @@ def generate_file_rst(
     save_thumbnail(image_path_template, src_file, script_vars, file_conf, gallery_conf)
 
     if gallery_conf["download_examples"]:
-        files_to_zip: list[str] = [str(target_file)]
+        files_to_zip = [target_file]
         if target_file.suffix in gallery_conf["notebook_extensions"]:
             example_nb = jupyter_notebook(script_blocks, gallery_conf, target_dir)
             ipy_fname = target_file.with_suffix(".ipynb.new")
             save_notebook(example_nb, ipy_fname)
             _replace_md5(ipy_fname, mode="t")
-            files_to_zip += [str(target_file.with_suffix(".ipynb"))]
+            files_to_zip.append(target_file.with_suffix(".ipynb"))
 
         # Produce the zip file of all sources
         zip_files(files_to_zip, target_file.with_suffix(".zip"), target_dir)
@@ -2060,7 +2059,9 @@ def _get_callables(
             which[wi] = what
         # make sure classes get instantiated (so they become callable)
         if key == "within_subsection_order" and inspect.isclass(what):
-            what = what(src_dir)
+            # user classes have always been given a str here, and may do string
+            # operations on it
+            what = what(None if src_dir is None else str(src_dir))
             which[wi] = what
         if inspect.isclass(what):
             raise ConfigError(
