@@ -92,6 +92,7 @@ file, inside a ``sphinx_gallery_conf`` dictionary.
 - ``remove_config_comments`` (:ref:`removing_config_comments`)
 - ``show_signature`` (:ref:`show_signature`)
 - ``download_all_examples`` (:ref:`disable_all_scripts_download`)
+- ``download_examples`` (:ref:`disable_example_downloads`)
 
 **Miscellaneous**
 
@@ -1460,6 +1461,33 @@ configuration dictionary in your ``conf.py`` file::
         ...
         'download_all_examples': False,
     }
+
+.. _disable_example_downloads:
+
+Disabling the download links of each example
+============================================
+
+By default each example page ends with links to download the example as a
+Python script, as a Jupyter notebook (see :ref:`notebook_extensions`) and as a
+zip file holding both. To remove these links, along with the note at the top of
+each example pointing to them, add to the configuration dictionary in your
+``conf.py`` file::
+
+    sphinx_gallery_conf = {
+        ...
+        'download_examples': False,
+    }
+
+This also stops Sphinx-Gallery from writing the notebook and zip files, and
+implies ``'download_all_examples': False``, so the built documentation contains
+no downloadable copies of the examples. This makes the output smaller, which
+can be useful e.g. for documentation previews built on CI. Because
+:ref:`binder_links` and :ref:`jupyterlite` open those notebooks, combining
+``'download_examples': False`` with either of them raises an error.
+
+Like other options that change the generated reST, changing this one affects
+an already built example only once that example is regenerated, for example
+after removing the ``gallery_dirs`` folders.
 
 
 .. _choosing_thumbnail:

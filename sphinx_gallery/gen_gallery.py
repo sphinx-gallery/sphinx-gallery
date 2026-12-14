@@ -114,6 +114,7 @@ DEFAULT_GALLERY_CONF = {
     # setting via `sphinx-build -D` on command line
     "plot_gallery": "True",
     "download_all_examples": True,
+    "download_examples": True,
     "abort_on_example_error": False,
     "only_warn_on_example_error": False,
     "recommender": {"enable": False},
@@ -410,6 +411,7 @@ def _fill_gallery_conf_defaults(
     # `_bool_eval` to allow setting via `sphinx-build -D`
     for key in (
         "download_all_examples",
+        "download_examples",
         "inspect_global_variables",
         "nested_sections",
         "only_warn_on_example_error",
@@ -548,6 +550,18 @@ def _fill_gallery_conf_defaults(
         gallery_conf["jupyterlite"],
         app,
     )
+
+    # Without downloads there are no notebooks for the interactive badges to open,
+    # and no per-example files for the gallery-wide zips to collect
+    if not gallery_conf["download_examples"]:
+        if gallery_conf["binder"] or gallery_conf["jupyterlite"] is not None:
+            raise ConfigError(
+                "'download_examples': False does not write the example notebooks "
+                "that Binder and JupyterLite need, so it cannot be combined with "
+                "'binder' or 'jupyterlite'. Set 'binder': {} and 'jupyterlite': "
+                "None to disable them."
+            )
+        gallery_conf["download_all_examples"] = False
 
     # css
     _check_config_type(gallery_conf, "css", (list, tuple), str_to_list=True)

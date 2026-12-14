@@ -131,6 +131,13 @@ def test_bad_config():
     sphinx_gallery_conf = dict(minigallery_sort_order=int)
     with pytest.raises(ConfigError, match="Got class rather than callable instance"):
         _fill_gallery_conf_defaults(sphinx_gallery_conf)
+    binder = dict(binderhub_url="https://b", org="o", repo="r", branch="b")
+    binder["dependencies"] = "requirements.txt"
+    sphinx_gallery_conf = dict(download_examples=False, binder=binder)
+    with pytest.raises(ConfigError, match="cannot be combined with 'binder'"):
+        _fill_gallery_conf_defaults(sphinx_gallery_conf)
+    conf = _fill_gallery_conf_defaults(dict(download_examples="False"))
+    assert conf["download_all_examples"] is False
 
 
 def test_default_config(sphinx_app_wrapper):
