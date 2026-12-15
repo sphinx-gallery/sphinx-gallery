@@ -173,20 +173,18 @@ def _bool_eval(x: Any) -> bool:
     return bool(x)
 
 
-def _line_numbers_eval(x: Any) -> bool | Literal["per-block"]:
-    """Evaluate the ``line_numbers`` config.
+def _bool_or_str_eval(x: Any, key: str, option: str) -> bool | str:
+    """Evaluate a config that is a bool or the one string `option`.
 
-    Like `_bool_eval`, but additionally accepts ``"per-block"``, and raises a
+    Like `_bool_eval`, but additionally accepts `option`, and raises a
     `ConfigError` instead of a `NameError` for any other string.
     """
-    if isinstance(x, str) and x.strip().strip("\"'") == "per-block":
-        return "per-block"
+    if isinstance(x, str) and x.strip().strip("\"'") == option:
+        return option
     try:
         return _bool_eval(x)
     except (NameError, SyntaxError):
-        raise ConfigError(
-            f"'line_numbers' must be a bool or 'per-block', got: {x!r}"
-        ) from None
+        raise ConfigError(f"{key!r} must be a bool or {option!r}, got: {x!r}") from None
 
 
 def _update_gallery_conf_exclude_implicit_doc(gallery_conf: GalleryConfig) -> None:
@@ -411,7 +409,6 @@ def _fill_gallery_conf_defaults(
     # `_bool_eval` to allow setting via `sphinx-build -D`
     for key in (
         "download_all_examples",
-        "download_examples",
         "inspect_global_variables",
         "nested_sections",
         "only_warn_on_example_error",
@@ -422,7 +419,11 @@ def _fill_gallery_conf_defaults(
     ):
         gallery_conf[key] = _bool_eval(gallery_conf[key])
 
-    gallery_conf["line_numbers"] = _line_numbers_eval(gallery_conf["line_numbers"])
+    for key, option in (
+        ("download_examples", "individual"),
+        ("line_numbers", "per-block"),
+    ):
+        gallery_conf[key] = _bool_or_str_eval(gallery_conf[key], key, option)
 
     gallery_conf["default_role"] = ""
     gallery_conf["source_suffix"] = {".rst": "restructuredtext"}
@@ -551,8 +552,14 @@ def _fill_gallery_conf_defaults(
         app,
     )
 
-    # Without downloads there are no notebooks for the interactive badges to open,
-    # and no per-example files for the gallery-wide zips to collect
+    # 'download_all_examples' is the older spelling of 'individual', and is kept
+    # as the derived "write the gallery-wide zips" flag. Those zips collect the
+    # per-example files, and the interactive badges open the notebooks, so neither
+    # can exist without the per-example downloads.
+    if gallery_conf["download_examples"] is not True:
+        gallery_conf["download_all_examples"] = False
+    elif not gallery_conf["download_all_examples"]:
+        gallery_conf["download_examples"] = "individual"
     if not gallery_conf["download_examples"]:
         if gallery_conf["binder"] or gallery_conf["jupyterlite"] is not None:
             raise ConfigError(
@@ -561,7 +568,6 @@ def _fill_gallery_conf_defaults(
                 "'binder' or 'jupyterlite'. Set 'binder': {} and 'jupyterlite': "
                 "None to disable them."
             )
-        gallery_conf["download_all_examples"] = False
 
     # css
     _check_config_type(gallery_conf, "css", (list, tuple), str_to_list=True)
