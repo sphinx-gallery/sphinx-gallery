@@ -91,7 +91,7 @@ file, inside a ``sphinx_gallery_conf`` dictionary.
 - ``line_numbers`` (:ref:`adding_line_numbers`)
 - ``remove_config_comments`` (:ref:`removing_config_comments`)
 - ``show_signature`` (:ref:`show_signature`)
-- ``download_all_examples`` (:ref:`disable_all_scripts_download`)
+- ``download_examples`` (:ref:`disable_example_downloads`)
 
 **Miscellaneous**
 
@@ -1447,19 +1447,57 @@ The subtypes, and what each one warns about, are:
 
 
 .. _disable_all_scripts_download:
+.. _disable_example_downloads:
 
-Disabling download button of all scripts
-========================================
+Disabling the download links
+============================
 
-By default Sphinx-Gallery collects all python scripts and all Jupyter
-notebooks from each gallery into zip files which are made available for
-download at the bottom of each gallery. To disable this behavior add to the
-configuration dictionary in your ``conf.py`` file::
+By default each example page ends with links to download the example as a
+Python script, as a Jupyter notebook (see :ref:`notebook_extensions`) and as a
+zip file holding both, with a note at the top of the page pointing to them. In
+addition, all scripts and all notebooks of each gallery are collected into zip
+files, made available for download at the bottom of that gallery. The
+``download_examples`` configuration controls both:
+
+.. list-table::
+   :header-rows: 1
+
+   * - ``download_examples``
+     - Links on each example
+     - Zip files for each gallery
+   * - ``True`` (default)
+     - yes
+     - yes
+   * - ``'individual'``
+     - yes
+     - no
+   * - ``False``
+     - no
+     - no
+
+For example, to keep the links on each example but drop the gallery zip
+files, add to the configuration dictionary in your ``conf.py`` file::
 
     sphinx_gallery_conf = {
         ...
-        'download_all_examples': False,
+        'download_examples': 'individual',
     }
+
+With ``False`` Sphinx-Gallery also stops writing the notebook and zip files, so
+the built documentation contains no downloadable copies of the examples. This
+makes the output smaller, which can be useful e.g. for documentation previews
+built on CI. Because :ref:`binder_links` and :ref:`jupyterlite` open those
+notebooks, combining ``'download_examples': False`` with either of them raises
+an error.
+
+Like other options that change the generated reST, changing this one affects
+an already built example only once that example is regenerated, for example
+after removing the ``gallery_dirs`` folders.
+
+.. note::
+
+    ``'download_all_examples': False`` is an older spelling of
+    ``'download_examples': 'individual'`` and is still supported.
 
 
 .. _choosing_thumbnail:

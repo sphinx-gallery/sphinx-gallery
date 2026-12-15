@@ -1722,17 +1722,18 @@ def generate_file_rst(
     )
 
     save_thumbnail(image_path_template, src_file, script_vars, file_conf, gallery_conf)
-    files_to_zip: list[str] = [str(target_file)]
 
-    if target_file.suffix in gallery_conf["notebook_extensions"]:
-        example_nb = jupyter_notebook(script_blocks, gallery_conf, target_dir)
-        ipy_fname = target_file.with_suffix(".ipynb.new")
-        save_notebook(example_nb, ipy_fname)
-        _replace_md5(ipy_fname, mode="t")
-        files_to_zip += [str(target_file.with_suffix(".ipynb"))]
+    if gallery_conf["download_examples"]:
+        files_to_zip: list[str] = [str(target_file)]
+        if target_file.suffix in gallery_conf["notebook_extensions"]:
+            example_nb = jupyter_notebook(script_blocks, gallery_conf, target_dir)
+            ipy_fname = target_file.with_suffix(".ipynb.new")
+            save_notebook(example_nb, ipy_fname)
+            _replace_md5(ipy_fname, mode="t")
+            files_to_zip += [str(target_file.with_suffix(".ipynb"))]
 
-    # Produce the zip file of all sources
-    zip_files(files_to_zip, target_file.with_suffix(".zip"), target_dir)
+        # Produce the zip file of all sources
+        zip_files(files_to_zip, target_file.with_suffix(".zip"), target_dir)
 
     # Get names
     out_vars["backrefs"] = _get_backreferences(
@@ -1759,19 +1760,20 @@ EXAMPLE_HEADER = """
 .. TO MAKE CHANGES, EDIT THE SOURCE PYTHON FILE:
 .. "{0}"
 .. LINE NUMBERS ARE GIVEN BELOW.
+{2}
+.. rst-class:: sphx-glr-example-title
 
+.. _sphx_glr_{1}:
+
+"""
+DOWNLOAD_NOTE = """
 .. only:: html
 
     .. note::
         :class: sphx-glr-download-link-note
 
-        :ref:`Go to the end <sphx_glr_download_{1}>`
-        to download the full example code{2}
-
-.. rst-class:: sphx-glr-example-title
-
-.. _sphx_glr_{1}:
-
+        :ref:`Go to the end <sphx_glr_download_{0}>`
+        to download the full example code{1}
 """
 RST_BLOCK_HEADER = """\
 .. GENERATED FROM PYTHON SOURCE LINES {0}-{1}
@@ -1918,9 +1920,11 @@ def save_rst_example(
     elif is_jupyterlite_enabled:
         interactive_example_text += "JupyterLite."
 
+    download_note = ""
+    if gallery_conf["download_examples"]:
+        download_note = DOWNLOAD_NOTE.format(ref_fname, interactive_example_text)
     example_rst = (
-        EXAMPLE_HEADER.format(example_fname, ref_fname, interactive_example_text)
-        + example_rst
+        EXAMPLE_HEADER.format(example_fname, ref_fname, download_note) + example_rst
     )
 
     if time_elapsed > gallery_conf["min_reported_time"]:
@@ -1935,27 +1939,28 @@ def save_rst_example(
     if file_conf and file_conf.get("tags"):
         example_rst += TAGS_CONTENT.format(tags=", ".join(file_conf["tags"]))
 
-    example_rst += DOWNLOAD_LINKS_HEADER.format(ref_fname)
+    if gallery_conf["download_examples"]:
+        example_rst += DOWNLOAD_LINKS_HEADER.format(ref_fname)
 
-    save_notebook = example_file.suffix in gallery_conf["notebook_extensions"]
+        save_notebook = example_file.suffix in gallery_conf["notebook_extensions"]
 
-    # Generate a binder URL if specified
-    if is_binder_enabled and save_notebook:
-        binder_badge_rst = gen_binder_rst(example_file, binder_conf, gallery_conf)
-        binder_badge_rst = indent(binder_badge_rst, "  ")  # need an extra two
-        example_rst += binder_badge_rst
+        # Generate a binder URL if specified
+        if is_binder_enabled and save_notebook:
+            binder_badge_rst = gen_binder_rst(example_file, binder_conf, gallery_conf)
+            binder_badge_rst = indent(binder_badge_rst, "  ")  # need an extra two
+            example_rst += binder_badge_rst
 
-    if is_jupyterlite_enabled and save_notebook:
-        jupyterlite_rst = gen_jupyterlite_rst(example_file, gallery_conf)
-        jupyterlite_rst = indent(jupyterlite_rst, "  ")  # need an extra two
-        example_rst += jupyterlite_rst
+        if is_jupyterlite_enabled and save_notebook:
+            jupyterlite_rst = gen_jupyterlite_rst(example_file, gallery_conf)
+            jupyterlite_rst = indent(jupyterlite_rst, "  ")  # need an extra two
+            example_rst += jupyterlite_rst
 
-    if save_notebook:
-        ipynb_download_file = example_file.with_suffix(".ipynb").name
-        example_rst += NOTEBOOK_DOWNLOAD.format(ipynb_download_file)
+        if save_notebook:
+            ipynb_download_file = example_file.with_suffix(".ipynb").name
+            example_rst += NOTEBOOK_DOWNLOAD.format(ipynb_download_file)
 
-    example_rst += CODE_DOWNLOAD.format(example_file.name, language)
-    example_rst += ZIP_DOWNLOAD.format(example_file.with_suffix(".zip").name)
+        example_rst += CODE_DOWNLOAD.format(example_file.name, language)
+        example_rst += ZIP_DOWNLOAD.format(example_file.with_suffix(".zip").name)
 
     if gallery_conf["recommender"]["enable"]:
         # extract the filename without the extension

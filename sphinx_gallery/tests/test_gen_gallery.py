@@ -131,6 +131,30 @@ def test_bad_config():
     sphinx_gallery_conf = dict(minigallery_sort_order=int)
     with pytest.raises(ConfigError, match="Got class rather than callable instance"):
         _fill_gallery_conf_defaults(sphinx_gallery_conf)
+    binder = dict(binderhub_url="https://b", org="o", repo="r", branch="b")
+    binder["dependencies"] = "requirements.txt"
+    sphinx_gallery_conf = dict(download_examples=False, binder=binder)
+    with pytest.raises(ConfigError, match="cannot be combined with 'binder'"):
+        _fill_gallery_conf_defaults(sphinx_gallery_conf)
+    with pytest.raises(ConfigError, match="must be a bool or 'individual'"):
+        _fill_gallery_conf_defaults(dict(download_examples="single"))
+
+
+@pytest.mark.parametrize(
+    "conf, want, want_all",
+    [
+        ({}, True, True),
+        (dict(download_examples="'individual'"), "individual", False),
+        (dict(download_all_examples=False), "individual", False),
+        (dict(download_examples="False"), False, False),
+        (dict(download_examples=False, download_all_examples=False), False, False),
+    ],
+)
+def test_download_examples(conf, want, want_all):
+    """Test `download_examples` and its older spelling `download_all_examples`."""
+    conf = _fill_gallery_conf_defaults(conf)
+    assert conf["download_examples"] == want
+    assert conf["download_all_examples"] is want_all
 
 
 def test_default_config(sphinx_app_wrapper):
