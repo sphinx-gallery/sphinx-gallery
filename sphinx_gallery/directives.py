@@ -424,14 +424,25 @@ def depart_imgsg_html(self, node: imgsgnode) -> None:
 
 
 def depart_imgsg_latex(self, node: imgsgnode) -> None:
-    """LaTeX depart node visitor function."""
+    """LaTeX, text, man and texinfo depart node visitor function."""
     self.depart_image(node)
 
 
+def visit_imgsg_image(self, node: imgsgnode) -> None:
+    """Visit the node as a plain image, ignoring 'srcset'."""
+    self.visit_image(node)
+
+
 def imagesg_addnode(app: sphinx.application.Sphinx) -> None:
-    """Add `imgsgnode` to Sphinx app with visitor functions for HTML and LaTeX."""
+    """Add `imgsgnode` to Sphinx app with visitor functions for HTML and LaTeX.
+
+    Other builders (text, man, texinfo) fall back to their regular image handling.
+    """
     app.add_node(
         imgsgnode,
         html=(visit_imgsg_html, depart_imgsg_html),
         latex=(visit_imgsg_latex, depart_imgsg_latex),
+        text=(visit_imgsg_image, depart_imgsg_latex),
+        man=(visit_imgsg_image, depart_imgsg_latex),
+        texinfo=(visit_imgsg_image, depart_imgsg_latex),
     )

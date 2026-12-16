@@ -131,6 +131,30 @@ def test_bad_config():
     sphinx_gallery_conf = dict(minigallery_sort_order=int)
     with pytest.raises(ConfigError, match="Got class rather than callable instance"):
         _fill_gallery_conf_defaults(sphinx_gallery_conf)
+    binder = dict(binderhub_url="https://b", org="o", repo="r", branch="b")
+    binder["dependencies"] = "requirements.txt"
+    sphinx_gallery_conf = dict(download_examples=False, binder=binder)
+    with pytest.raises(ConfigError, match="cannot be combined with 'binder'"):
+        _fill_gallery_conf_defaults(sphinx_gallery_conf)
+    with pytest.raises(ConfigError, match="must be a bool or 'individual'"):
+        _fill_gallery_conf_defaults(dict(download_examples="single"))
+
+
+@pytest.mark.parametrize(
+    "conf, want, want_all",
+    [
+        ({}, True, True),
+        (dict(download_examples="'individual'"), "individual", False),
+        (dict(download_all_examples=False), "individual", False),
+        (dict(download_examples="False"), False, False),
+        (dict(download_examples=False, download_all_examples=False), False, False),
+    ],
+)
+def test_download_examples(conf, want, want_all):
+    """Test `download_examples` and its older spelling `download_all_examples`."""
+    conf = _fill_gallery_conf_defaults(conf)
+    assert conf["download_examples"] == want
+    assert conf["download_all_examples"] is want_all
 
 
 def test_default_config(sphinx_app_wrapper):
@@ -1405,6 +1429,38 @@ def test_create_jupyterlite_contents_with_modification(sphinx_app_wrapper):
 
 
 @pytest.mark.add_conf(
+    content="""
+sphinx_gallery_conf = {
+    'examples_dirs': 'src',
+    'gallery_dirs': 'ex',
+    'plot_gallery': False,
+    'download_all_examples': False,
+}
+"""
+)
+@pytest.mark.add_file(
+    file={"index.rst": "Title\n=====\n\n.. toctree::\n\n   ex/index\n"}
+)
+@pytest.mark.parametrize(
+    "builder, ext, pattern",
+    [
+        ("latex", "tex", r"^\\(?:chapter|section|subsection)\{(.+?)\}"),
+        ("singlehtml", "html", r"<h\d>(.+?)<a"),
+    ],
+)
+def test_single_document_nested_sections(sphinx_app_wrapper, builder, ext, pattern):
+    """Single-document builders include each subsection once, then its examples."""
+    sphinx_app_wrapper.buildername = builder
+    app = sphinx_app_wrapper.build_sphinx_app()
+    out = next(Path(app.outdir).glob(f"*.{ext}")).read_text(encoding="utf-8")
+    headings = re.findall(pattern, out, re.M)
+    first = "The First Subsection Test Gallery"
+    second = "The Second Subsection Test Gallery"
+    assert headings.count(first) == headings.count(second) == 1
+    assert headings.index(first) < headings.index("F test") < headings.index(second)
+
+
+@pytest.mark.add_conf(
     content=r"""
 sphinx_gallery_conf = {
     'examples_dirs': 'src',
@@ -1504,3 +1560,22 @@ def test_tags_in_index_html(sphinx_app_wrapper, tags):
     tag = tag.replace('"', "")
     # Also | is wrapped in it's own span, and @ is just silently dropped
     assert f"🏷 Tags: {tag}" in content
+
+
+@pytest.mark.add_conf(
+    content="""
+sphinx_gallery_conf = {'examples_dirs': 'src', 'gallery_dirs': 'ex'}
+man_pages = [('index', 'proj', 'proj', [], 1)]
+texinfo_documents = [('index', 'proj', 'proj', 'me', 'proj')]
+"""
+)
+@pytest.mark.add_file(
+    file={"index.rst": "Title\n=====\n\n.. image-sg:: /a.png\n   :alt: plot a\n"}
+)
+@pytest.mark.parametrize("builder", ["text", "man", "texinfo"])
+def test_image_sg_non_html_builders(sphinx_app_wrapper, builder):
+    """The image-sg node falls back to the builder's regular image handling."""
+    sphinx_app_wrapper.buildername = builder
+    app = sphinx_app_wrapper.build_sphinx_app()
+    out = "".join(p.read_text(encoding="utf-8") for p in Path(app.outdir).glob("*.*"))
+    assert "plot a" in out

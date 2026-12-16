@@ -379,7 +379,7 @@ def _thumbnail_div(
     thumb, _ = _find_image_ext(
         target_dir / "images" / "thumb" / f"sphx_glr_{fname.stem}_thumb.png"
     )
-    if check and not Path(thumb).is_file():
+    if check and not thumb.is_file():
         # This means we have done something wrong in creating our thumbnail!
         raise ExtensionError(
             f"Could not find internal Sphinx-Gallery thumbnail file:\n{thumb}"
@@ -429,8 +429,8 @@ def _write_backreferences(
     backrefs: set[str],
     seen_backrefs: set[str],
     gallery_conf: GalleryConfig,
-    src_dir: PathLikeStr,
-    target_dir: PathLikeStr,
+    src_dir: Path,
+    target_dir: Path,
     fname: PathLikeStr,
     intro: str,
     title: str,
@@ -449,9 +449,9 @@ def _write_backreferences(
         example, updated in place.
     gallery_conf : Dict[str, Any]
         Gallery configurations.
-    src_dir : str | pathlib.Path
-        Stuff.
-    target_dir : str | pathlib.Path
+    src_dir : pathlib.Path
+        Absolute path to directory where the source example is stored.
+    target_dir : pathlib.Path
         Absolute path to directory where examples are saved.
     fname : str | pathlib.Path
         Filename of current example python file.
@@ -470,8 +470,6 @@ def _write_backreferences(
     if gallery_conf["backreferences_dir"] is None:
         return None
 
-    src_dir = Path(src_dir)
-    target_dir = Path(target_dir)
     fname = Path(fname)
 
     backrefs_example = defaultdict(list)
@@ -508,6 +506,7 @@ def _write_backreferences(
                 )
             )
             seen_backrefs.add(fname_backref)
+            # str: written to backreferences_all.json
             backrefs_example[backref].append(
                 Backreference(str(fname), str(src_dir), str(target_dir), intro, title)
             )

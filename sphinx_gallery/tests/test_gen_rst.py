@@ -739,11 +739,21 @@ def test_download_link_note_only_html(gallery_conf, req_pil):
     assert download_link_note in rst
 
 
-def test_download_link_classes(gallery_conf, req_pil):
-    """Test classes for download links."""
+@pytest.mark.parametrize("download_examples", [True, False])
+def test_download_link_classes(gallery_conf, req_pil, download_examples):
+    """Test classes for download links, and turning the downloads off."""
+    gallery_conf["download_examples"] = download_examples
     rst = _generate_rst(gallery_conf, "test.py", CONTENT)
-    for kind in ("python", "jupyter"):
-        assert "sphx-glr-download sphx-glr-download-" + kind in rst
+    for kind in ("python", "jupyter", "zip"):
+        assert (
+            "sphx-glr-download sphx-glr-download-" + kind in rst
+        ) is download_examples
+    assert (":ref:`Go to the end" in rst) is download_examples
+    for ext in (".ipynb", ".zip"):
+        assert (
+            Path(gallery_conf["gallery_dir"], "test" + ext).is_file()
+            is download_examples
+        )
 
 
 EXCLUDE_CONTENT = '''
@@ -1358,8 +1368,9 @@ DOCSTRING = '"""\nTitle\n=====\n\nIntro.\n"""\n'
 )
 def test_split_parallel(gallery_conf, log_collector, fname, content, serial, n_warn):
     """Test that the in-file parallel flag is picked up as each parser would."""
-    Path(gallery_conf["examples_dir"], fname).write_text(content, encoding="utf-8")
-    got = sg._split_parallel([fname], gallery_conf["examples_dir"], gallery_conf)
+    examples_dir = Path(gallery_conf["examples_dir"])
+    (examples_dir / fname).write_text(content, encoding="utf-8")
+    got = sg._split_parallel([fname], examples_dir, gallery_conf)
     assert got == (([fname], []) if serial else ([], [fname]))
     assert log_collector.warning.call_count == n_warn
 

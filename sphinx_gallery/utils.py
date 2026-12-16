@@ -410,9 +410,8 @@ def _format_toctree(items: list[str], includehidden: bool = False) -> str:
 
 
 # Should be matched with `_read_json`
-def _write_json(target_file: PathLikeStr, to_save: dict, name: str = "") -> None:
+def _write_json(target_file: Path, to_save: dict, name: str = "") -> None:
     """Write dictionary to JSON file."""
-    target_file = Path(target_file)
     codeobj_fname = target_file.with_name(target_file.stem + f"{name}.json.new")
     with open(codeobj_fname, "w", **_W_KW) as fid:
         json.dump(
@@ -426,9 +425,9 @@ def _write_json(target_file: PathLikeStr, to_save: dict, name: str = "") -> None
     _replace_md5(codeobj_fname, check="json")
 
 
-def _read_json(json_fname: PathLikeStr) -> Any:
+def _read_json(json_fname: Path) -> Any:
     """Read JSON dictionary from file."""
-    return json.loads(Path(json_fname).read_text(encoding="utf-8"))
+    return json.loads(json_fname.read_text(encoding="utf-8"))
 
 
 def _combine_backreferences(dict_a: dict, dict_b: dict | None) -> dict:

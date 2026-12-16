@@ -376,7 +376,7 @@ class ImagePathIterator:
 _KNOWN_IMG_EXTS = ("png", "svg", "jpg", "gif", "webp")
 
 
-def _find_image_ext(path: PathLikeStr) -> tuple[str, str]:
+def _find_image_ext(path: PathLikeStr) -> tuple[Path, str]:
     """Find an image, tolerant of different file extensions."""
     # Append rather than with_suffix(): once the image extension is gone, any dot left
     # in the example name (e.g. "optuna.visualization.plot_timeline") looks like one
@@ -386,7 +386,7 @@ def _find_image_ext(path: PathLikeStr) -> tuple[str, str]:
             break
     else:
         ext = "png"
-    return (f"{path}.{ext}", ext)
+    return (Path(f"{path}.{ext}"), ext)
 
 
 def save_figures(
@@ -425,7 +425,7 @@ def save_figures(
             current_path, _ = _find_image_ext(
                 image_path_iterator.paths[prev_count + ii]
             )
-            if not Path(current_path).is_file():
+            if not current_path.is_file():
                 raise ExtensionError(
                     f"Scraper {scraper} did not produce expected image:\n{current_path}"
                 )

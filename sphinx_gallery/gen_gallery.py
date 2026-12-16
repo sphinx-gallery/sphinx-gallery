@@ -114,6 +114,7 @@ DEFAULT_GALLERY_CONF = {
     # setting via `sphinx-build -D` on command line
     "plot_gallery": "True",
     "download_all_examples": True,
+    "download_examples": True,
     "abort_on_example_error": False,
     "only_warn_on_example_error": False,
     "recommender": {"enable": False},
@@ -172,20 +173,18 @@ def _bool_eval(x: Any) -> bool:
     return bool(x)
 
 
-def _line_numbers_eval(x: Any) -> bool | Literal["per-block"]:
-    """Evaluate the ``line_numbers`` config.
+def _bool_or_str_eval(x: Any, key: str, option: str) -> bool | str:
+    """Evaluate a config that is a bool or the one string `option`.
 
-    Like `_bool_eval`, but additionally accepts ``"per-block"``, and raises a
+    Like `_bool_eval`, but additionally accepts `option`, and raises a
     `ConfigError` instead of a `NameError` for any other string.
     """
-    if isinstance(x, str) and x.strip().strip("\"'") == "per-block":
-        return "per-block"
+    if isinstance(x, str) and x.strip().strip("\"'") == option:
+        return option
     try:
         return _bool_eval(x)
     except (NameError, SyntaxError):
-        raise ConfigError(
-            f"'line_numbers' must be a bool or 'per-block', got: {x!r}"
-        ) from None
+        raise ConfigError(f"{key!r} must be a bool or {option!r}, got: {x!r}") from None
 
 
 def _update_gallery_conf_exclude_implicit_doc(gallery_conf: GalleryConfig) -> None:
@@ -420,7 +419,11 @@ def _fill_gallery_conf_defaults(
     ):
         gallery_conf[key] = _bool_eval(gallery_conf[key])
 
-    gallery_conf["line_numbers"] = _line_numbers_eval(gallery_conf["line_numbers"])
+    for key, option in (
+        ("download_examples", "individual"),
+        ("line_numbers", "per-block"),
+    ):
+        gallery_conf[key] = _bool_or_str_eval(gallery_conf[key], key, option)
 
     gallery_conf["default_role"] = ""
     gallery_conf["source_suffix"] = {".rst": "restructuredtext"}
@@ -549,6 +552,23 @@ def _fill_gallery_conf_defaults(
         app,
     )
 
+    # 'download_all_examples' is the older spelling of 'individual', and is kept
+    # as the derived "write the gallery-wide zips" flag. Those zips collect the
+    # per-example files, and the interactive badges open the notebooks, so neither
+    # can exist without the per-example downloads.
+    if gallery_conf["download_examples"] is not True:
+        gallery_conf["download_all_examples"] = False
+    elif not gallery_conf["download_all_examples"]:
+        gallery_conf["download_examples"] = "individual"
+    if not gallery_conf["download_examples"]:
+        if gallery_conf["binder"] or gallery_conf["jupyterlite"] is not None:
+            raise ConfigError(
+                "'download_examples': False does not write the example notebooks "
+                "that Binder and JupyterLite need, so it cannot be combined with "
+                "'binder' or 'jupyterlite'. Set 'binder': {} and 'jupyterlite': "
+                "None to disable them."
+            )
+
     # css
     _check_config_type(gallery_conf, "css", (list, tuple), str_to_list=True)
     for css in gallery_conf["css"]:
@@ -628,6 +648,7 @@ def get_subsections(
         ]
 
     base_examples_dir_path = Path(os.path.relpath(examples_dir, srcdir))
+    # str: passed to the user's `subsection_order` sort key
     subfolders_with_path = [str(base_examples_dir_path / item) for item in subfolders]
     sorted_subfolders = sorted(subfolders_with_path, key=sortkey)
 
@@ -638,7 +659,7 @@ def get_subsections(
 
 
 def _prepare_sphx_glr_dirs(
-    gallery_conf: GalleryConfig, srcdir: PathLikeStr
+    gallery_conf: GalleryConfig, srcdir: Path
 ) -> list[tuple[Any, Any]]:
     """Creates necessary folders for sphinx_gallery files."""
     examples_dirs = gallery_conf["examples_dirs"]
@@ -659,7 +680,7 @@ def _prepare_sphx_glr_dirs(
         )
 
     if bool(gallery_conf["backreferences_dir"]):
-        backreferences_dir = Path(srcdir) / gallery_conf["backreferences_dir"]
+        backreferences_dir = srcdir / gallery_conf["backreferences_dir"]
         backreferences_dir.mkdir(parents=True, exist_ok=True)
 
     return list(zip(examples_dirs, gallery_dirs))
@@ -685,7 +706,7 @@ def _finish_index_rst(
     indexst: str,
     sg_root_index: bool,
     subsection_index_files: list[str],
-    gallery_dir_abs_path: PathLikeStr,
+    gallery_dir_abs_path: Path,
 ) -> None:
     """Add toctree, download and signature, if req, to index and write file."""
     # Generate toctree containing subsection index files
@@ -702,7 +723,7 @@ def _finish_index_rst(
     # Always generate download zipfiles, only add to index.rst if required
     if gallery_conf["download_all_examples"]:
         download_fhindex = generate_zipfiles(
-            gallery_dir_abs_path, str(app.builder.srcdir), gallery_conf
+            gallery_dir_abs_path, app.builder.srcdir, gallery_conf
         )
         if sg_root_index:
             indexst += download_fhindex
@@ -712,14 +733,14 @@ def _finish_index_rst(
         if app.config.sphinx_gallery_conf["show_signature"]:
             indexst += SPHX_GLR_SIG
         # Write index to file
-        index_rst_new = Path(gallery_dir_abs_path) / "index.rst.new"
+        index_rst_new = gallery_dir_abs_path / "index.rst.new"
         with open(index_rst_new, "w", encoding="utf-8") as fhindex:
             fhindex.write(indexst)
         _replace_md5(index_rst_new, mode="t")
 
 
 def _build_recommender(
-    gallery_conf: GalleryConfig, gallery_dir_abs_path: PathLikeStr, subsecs: list[str]
+    gallery_conf: GalleryConfig, gallery_dir_abs_path: Path, subsecs: list[str]
 ) -> None:
     """Build recommender and write recommendations."""
     if gallery_conf["recommender"]["enable"]:
@@ -735,7 +756,6 @@ def _build_recommender(
 
         gallery_py_files: list[str] = []
         # root and subsection directories containing python examples
-        gallery_dir_abs_path = Path(gallery_dir_abs_path)
         gallery_directories = [Path(s) for s in [gallery_dir_abs_path] + subsecs]
         for src_dir in gallery_directories:
             if not src_dir.is_absolute():
@@ -743,11 +763,9 @@ def _build_recommender(
             # sort python files to have a deterministic input across call
             py_files = sorted(
                 # NOTE we don't take account of `ignore_pattern` and ignore
-                # ext in `example_extensions`
+                # ext in `example_extensions`. str: passed to the user's sort key
                 [str(fname) for fname in src_dir.iterdir() if fname.suffix == ".py"],
-                key=_get_callables(
-                    gallery_conf, "within_subsection_order", str(src_dir)
-                )[0],
+                key=_get_callables(gallery_conf, "within_subsection_order", src_dir)[0],
             )
             gallery_py_files.extend(py_files)
 
@@ -895,9 +913,15 @@ def generate_gallery_rst(app: Sphinx) -> None:
                 has_subsection_header = False
                 if subsection_index_content:
                     if gallery_conf["nested_sections"]:
-                        # Filter tags to prevent tag duplication as subsection headers
-                        # are included in both root index and subsection index files
-                        indexst += _filter_tags(subsection_index_content)
+                        # These builders inline the subsection indexes through the
+                        # toctree. Copying their headings here would duplicate them.
+                        if gallery_conf["builder_name"] not in (
+                            "latex",
+                            "man",
+                            "singlehtml",
+                            "texinfo",
+                        ):
+                            indexst += _filter_tags(subsection_index_content)
                     else:
                         indexst += subsection_index_content
                     has_subsection_header = True
