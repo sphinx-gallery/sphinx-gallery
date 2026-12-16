@@ -498,6 +498,45 @@ This command will cause any examples matching the filename pattern
 ``'my_example_name'`` to be rebuilt, regardless of their MD5 hashes.
 
 
+.. _checking_example_output:
+
+Checking example output in a documentation build
+================================================
+
+If a project needs to check the output shown for one of its examples,
+register a callback for Sphinx's ``builder-inited`` event in ``conf.py``.
+Sphinx-Gallery generates the example pages at the default priority of 500;
+a callback at priority 600 can inspect them before Sphinx reads them.
+
+For example, suppose ``plot_checksum.py`` prints ``checksum: 42`` in its
+first output block and the gallery is generated in ``auto_examples``.
+This check fails the build if the generated page is missing or if that
+output block has changed:
+
+.. code-block:: python
+
+    from pathlib import Path
+
+    from sphinx.errors import SphinxError
+
+    def check_example_output(app):
+        page = Path(app.srcdir) / "auto_examples" / "plot_checksum.rst"
+        if not page.is_file():
+            raise SphinxError(f"Missing generated example: {page}")
+        rst = page.read_text(encoding="utf-8")
+        _, _, output = rst.partition(".. rst-class:: sphx-glr-script-out\n")
+        first_block = output.split("\n\n.. ", 1)[0]
+        if "checksum: 42" not in (line.strip() for line in first_block.splitlines()):
+            raise SphinxError(f"Unexpected checksum output in {page}")
+
+    def setup(app):
+        app.connect("builder-inited", check_example_output, priority=600)
+
+If ``conf.py`` already defines ``setup``, add the ``app.connect`` call to
+that function. This is a check of the generated documentation, not a general
+test runner. Configure CI to :ref:`rerun unchanged examples <run_stale_examples>`
+when the check must exercise changes in an imported library or input data.
+
 .. _reset_argv:
 
 Passing command line arguments to example scripts
