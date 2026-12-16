@@ -648,6 +648,7 @@ def get_subsections(
         ]
 
     base_examples_dir_path = Path(os.path.relpath(examples_dir, srcdir))
+    # str: passed to the user's `subsection_order` sort key
     subfolders_with_path = [str(base_examples_dir_path / item) for item in subfolders]
     sorted_subfolders = sorted(subfolders_with_path, key=sortkey)
 
@@ -658,7 +659,7 @@ def get_subsections(
 
 
 def _prepare_sphx_glr_dirs(
-    gallery_conf: GalleryConfig, srcdir: PathLikeStr
+    gallery_conf: GalleryConfig, srcdir: Path
 ) -> list[tuple[Any, Any]]:
     """Creates necessary folders for sphinx_gallery files."""
     examples_dirs = gallery_conf["examples_dirs"]
@@ -679,7 +680,7 @@ def _prepare_sphx_glr_dirs(
         )
 
     if bool(gallery_conf["backreferences_dir"]):
-        backreferences_dir = Path(srcdir) / gallery_conf["backreferences_dir"]
+        backreferences_dir = srcdir / gallery_conf["backreferences_dir"]
         backreferences_dir.mkdir(parents=True, exist_ok=True)
 
     return list(zip(examples_dirs, gallery_dirs))
@@ -705,7 +706,7 @@ def _finish_index_rst(
     indexst: str,
     sg_root_index: bool,
     subsection_index_files: list[str],
-    gallery_dir_abs_path: PathLikeStr,
+    gallery_dir_abs_path: Path,
 ) -> None:
     """Add toctree, download and signature, if req, to index and write file."""
     # Generate toctree containing subsection index files
@@ -722,7 +723,7 @@ def _finish_index_rst(
     # Always generate download zipfiles, only add to index.rst if required
     if gallery_conf["download_all_examples"]:
         download_fhindex = generate_zipfiles(
-            gallery_dir_abs_path, str(app.builder.srcdir), gallery_conf
+            gallery_dir_abs_path, app.builder.srcdir, gallery_conf
         )
         if sg_root_index:
             indexst += download_fhindex
@@ -732,14 +733,14 @@ def _finish_index_rst(
         if app.config.sphinx_gallery_conf["show_signature"]:
             indexst += SPHX_GLR_SIG
         # Write index to file
-        index_rst_new = Path(gallery_dir_abs_path) / "index.rst.new"
+        index_rst_new = gallery_dir_abs_path / "index.rst.new"
         with open(index_rst_new, "w", encoding="utf-8") as fhindex:
             fhindex.write(indexst)
         _replace_md5(index_rst_new, mode="t")
 
 
 def _build_recommender(
-    gallery_conf: GalleryConfig, gallery_dir_abs_path: PathLikeStr, subsecs: list[str]
+    gallery_conf: GalleryConfig, gallery_dir_abs_path: Path, subsecs: list[str]
 ) -> None:
     """Build recommender and write recommendations."""
     if gallery_conf["recommender"]["enable"]:
@@ -755,7 +756,6 @@ def _build_recommender(
 
         gallery_py_files: list[str] = []
         # root and subsection directories containing python examples
-        gallery_dir_abs_path = Path(gallery_dir_abs_path)
         gallery_directories = [Path(s) for s in [gallery_dir_abs_path] + subsecs]
         for src_dir in gallery_directories:
             if not src_dir.is_absolute():
@@ -763,11 +763,9 @@ def _build_recommender(
             # sort python files to have a deterministic input across call
             py_files = sorted(
                 # NOTE we don't take account of `ignore_pattern` and ignore
-                # ext in `example_extensions`
+                # ext in `example_extensions`. str: passed to the user's sort key
                 [str(fname) for fname in src_dir.iterdir() if fname.suffix == ".py"],
-                key=_get_callables(
-                    gallery_conf, "within_subsection_order", str(src_dir)
-                )[0],
+                key=_get_callables(gallery_conf, "within_subsection_order", src_dir)[0],
             )
             gallery_py_files.extend(py_files)
 

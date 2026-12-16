@@ -464,8 +464,7 @@ def gen_jupyterlite_rst(fpath: PathLikeStr, gallery_conf: GalleryConfig) -> str:
     return rst
 
 
-def _add_jupyterlite_badge_logo(image_dir: PathLikeStr) -> None:
-    image_dir = Path(image_dir)
+def _add_jupyterlite_badge_logo(image_dir: Path) -> None:
     image_dir.mkdir(parents=True, exist_ok=True)
     physical_path = image_dir / "jupyterlite_badge_logo.svg"
     if not physical_path.is_file():
