@@ -1421,6 +1421,38 @@ def test_create_jupyterlite_contents_with_modification(sphinx_app_wrapper):
 
 
 @pytest.mark.add_conf(
+    content="""
+sphinx_gallery_conf = {
+    'examples_dirs': 'src',
+    'gallery_dirs': 'ex',
+    'plot_gallery': False,
+    'download_all_examples': False,
+}
+"""
+)
+@pytest.mark.add_file(
+    file={"index.rst": "Title\n=====\n\n.. toctree::\n\n   ex/index\n"}
+)
+@pytest.mark.parametrize(
+    "builder, ext, pattern",
+    [
+        ("latex", "tex", r"^\\(?:chapter|section|subsection)\{(.+?)\}"),
+        ("singlehtml", "html", r"<h\d>(.+?)<a"),
+    ],
+)
+def test_single_document_nested_sections(sphinx_app_wrapper, builder, ext, pattern):
+    """Single-document builders include each subsection once, then its examples."""
+    sphinx_app_wrapper.buildername = builder
+    app = sphinx_app_wrapper.build_sphinx_app()
+    out = next(Path(app.outdir).glob(f"*.{ext}")).read_text(encoding="utf-8")
+    headings = re.findall(pattern, out, re.M)
+    first = "The First Subsection Test Gallery"
+    second = "The Second Subsection Test Gallery"
+    assert headings.count(first) == headings.count(second) == 1
+    assert headings.index(first) < headings.index("F test") < headings.index(second)
+
+
+@pytest.mark.add_conf(
     content=r"""
 sphinx_gallery_conf = {
     'examples_dirs': 'src',
