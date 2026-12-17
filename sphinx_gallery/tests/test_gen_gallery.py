@@ -949,6 +949,33 @@ def test_backreferences_dir_config(sphinx_app_wrapper):
 
 
 @pytest.mark.add_conf(
+    extensions=["sphinx.ext.autodoc", "sphinx_gallery.gen_gallery"],
+    content="""
+import sys
+
+sys.path.insert(0, os.path.abspath('.'))
+sphinx_gallery_conf = {'examples_dirs': 'src', 'backreferences_dir': 'backrefs'}
+""",
+)
+@pytest.mark.add_file(
+    file={
+        "alias_module.py": "class Original: pass\n\nAlias = Original\n",
+        "index.rst": """
+.. autoclass:: alias_module.Alias
+
+.. include:: backrefs/alias_module.Alias.examples
+""",
+    }
+)
+def test_empty_backreference_for_alias(sphinx_app_wrapper):
+    """An undocumented alias can include its empty examples file (gh-365)."""
+    app = sphinx_app_wrapper.build_sphinx_app()
+    backref = Path(app.srcdir, "backrefs", "alias_module.Alias.examples")
+    assert backref.read_text(encoding="utf-8") == ""
+    assert 'Problems with "include" directive path' not in app._warning.getvalue()
+
+
+@pytest.mark.add_conf(
     content="""
 sphinx_gallery_conf = {
     'examples_dirs': 'src',

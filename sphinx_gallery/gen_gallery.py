@@ -19,6 +19,7 @@ from xml.sax.saxutils import escape, quoteattr
 
 import sphinx.util
 from docutils import nodes
+from sphinx import addnodes
 from sphinx.application import Sphinx
 from sphinx.environment import BuildEnvironment
 from sphinx.errors import ConfigError, ExtensionError
@@ -1601,6 +1602,27 @@ def touch_empty_backreferences(
     This avoids inclusion errors/warnings if there are no gallery
     examples for a class / module that is being parsed by autodoc.
     """
+    _touch_empty_backreference(app, name)
+
+
+def _touch_attribute_backreferences(
+    app: Sphinx, domain: str, objtype: str, content: addnodes.desc_content
+) -> None:
+    # Autodoc renders class aliases as attributes without emitting its docstring event.
+    if domain != "py" or objtype != "attribute":
+        return
+
+    description = content.parent
+    assert description is not None
+    for signature in description.children:
+        if isinstance(signature, addnodes.desc_signature) and (
+            name := signature.get("fullname")
+        ):
+            module = signature.get("module")
+            _touch_empty_backreference(app, f"{module}.{name}" if module else name)
+
+
+def _touch_empty_backreference(app: Sphinx, name: str) -> None:
     if not bool(app.config.sphinx_gallery_conf["backreferences_dir"]):
         return
 
@@ -1876,6 +1898,7 @@ def setup(app: Sphinx) -> dict[str, Any]:
 
     if "sphinx.ext.autodoc" in app.extensions:
         app.connect("autodoc-process-docstring", touch_empty_backreferences)
+        app.connect("object-description-transform", _touch_attribute_backreferences)
         app.connect("autodoc-process-docstring", write_api_entries)
         app.connect("env-purge-doc", purge_api_entries)
         app.connect("env-merge-info", merge_api_entries)
