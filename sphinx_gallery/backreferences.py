@@ -151,7 +151,10 @@ class NameFinder(ast.NodeVisitor):
                     else:
                         classes = [obj.__class__]
                     for cc in classes:
-                        module = inspect.getmodule(cc)
+                        try:
+                            module = inspect.getmodule(cc)
+                        except AttributeError:
+                            continue
                         if module is not None:
                             module_parts = module.__name__.split(".")
                             class_name = cc.__qualname__
