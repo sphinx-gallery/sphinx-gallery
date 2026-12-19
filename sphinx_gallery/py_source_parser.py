@@ -6,8 +6,9 @@ r"""Parser for python source files."""
 import ast
 import re
 import tokenize
+from bisect import bisect_right
 from collections import namedtuple
-from io import BytesIO
+from io import BytesIO, StringIO
 from pathlib import Path
 from textwrap import dedent
 from typing import Any, Literal, overload
@@ -158,6 +159,21 @@ def extract_file_config(content: str) -> dict[str, Any]:
     return file_conf
 
 
+def _column0_comment_rows(content: str) -> set[int] | None:
+    """Return the 1-based rows where a comment token starts in column 0.
+
+    Returns None if the content cannot be tokenized.
+    """
+    rows = set()
+    try:
+        for tk in tokenize.generate_tokens(StringIO(content).readline):
+            if tk.type == tokenize.COMMENT and tk.start[1] == 0:
+                rows.add(tk.start[0])
+    except (tokenize.TokenError, SyntaxError):
+        return None
+    return rows
+
+
 Block = namedtuple("Block", ["type", "content", "lineno"])
 # Double comments to make mypy not error out on this notation
 ## type: "text" or "code"
@@ -214,8 +230,24 @@ def split_code_and_text_blocks(source_file: PathLikeStr, return_node: bool = Fal
     )
     sub_pat = re.compile("^#", flags=re.M)
 
+    comment_rows = _column0_comment_rows(rest_of_content)
+    line_starts = [0] + [m.end() for m in re.finditer("\n", rest_of_content)]
+
+    def _headers():
+        pos = 0
+        while match := pattern.search(rest_of_content, pos):
+            row = bisect_right(line_starts, match.start())
+            if comment_rows is None or row in comment_rows:
+                yield match
+                pos = match.end()
+            else:  # the marker is string content, not a comment
+                nxt = rest_of_content.find("\n", match.start())
+                if nxt == -1:
+                    break
+                pos = nxt + 1
+
     pos_so_far = 0
-    for match in re.finditer(pattern, rest_of_content):
+    for match in _headers():
         code_block_content = rest_of_content[pos_so_far : match.start()]
         if code_block_content.strip():
             blocks.append(Block("code", code_block_content, lineno))

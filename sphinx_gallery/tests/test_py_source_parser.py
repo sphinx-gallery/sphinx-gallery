@@ -106,3 +106,39 @@ def test_remove_ignore_comments():
     # Empty ignore blocks are fine too
     """
     )
+
+
+def _split(tmp_path, body):
+    fname = tmp_path / "example.py"
+    fname.write_text('"""\nTitle\n=====\n"""\n' + body)
+    _, blocks = sg.split_code_and_text_blocks(fname)
+    return [(b.type, b.content) for b in blocks]
+
+
+def test_split_cell_markers(tmp_path):
+    """Test that real cell markers still split the example."""
+    blocks = _split(
+        tmp_path, "a = 1\n# %%\n# Some text\nb = 2\n" + "#" * 20 + "\nc = 3\n"
+    )
+    assert [b[0] for b in blocks] == ["text", "code", "text", "code", "code"]
+    assert blocks[2][1] == "Some text\n"
+
+
+@pytest.mark.parametrize("marker", ["# %%", "#" * 20, "# %% [markdown]"])
+@pytest.mark.parametrize("quote", ['"""', "'''"])
+def test_split_cell_marker_in_string(tmp_path, marker, quote):
+    """Test that a cell marker inside a multi-line string does not split."""
+    body = f"x = {quote}\n{marker}\n# not text\ninside\n{quote}\nprint(x)\n"
+    blocks = _split(tmp_path, body)
+    assert [b[0] for b in blocks] == ["text", "code"]
+    assert blocks[1][1] == body
+    # a real marker after the string still splits
+    blocks = _split(tmp_path, body + "# %%\n# After\ny = 2\n")
+    assert [b[0] for b in blocks] == ["text", "code", "text", "code"]
+    assert blocks[1][1] == body
+
+
+def test_split_cell_marker_in_fstring(tmp_path):
+    """Test that a cell marker inside a multi-line f-string does not split."""
+    body = 'v = 1\nx = f"""\n# %%\n{v}\n"""\n'
+    assert [b[0] for b in _split(tmp_path, body)] == ["text", "code"]
