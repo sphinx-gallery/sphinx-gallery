@@ -29,6 +29,7 @@ from sphinx_gallery.interactive_example import (
     [("1.2.3", "stable"), ("1.3.dev0", "dev")],
 )
 def test_doc_binder_filepath_prefix(monkeypatch, package_version, docs_version):
+    pytest.importorskip("intersphinx_registry")
     monkeypatch.setattr(sphinx_gallery, "__version__", package_version)
     conf = runpy.run_path(Path(__file__).parents[2] / "doc" / "conf.py")
     assert conf["sphinx_gallery_conf"]["binder"]["filepath_prefix"] == docs_version
