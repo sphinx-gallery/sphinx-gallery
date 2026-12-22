@@ -792,6 +792,9 @@ used or referred to in an example. Sphinx-Gallery will prevent duplication, ensu
 that examples 'passed' more than once (e.g., one example uses a passed object **and**
 matches a passed file string) will only appear once in the mini-gallery.
 
+A mini-gallery inside an example omits the example itself. If no other
+examples match, Sphinx-Gallery omits the mini-gallery and its heading.
+
 You can also sort the examples in your mini-galleries. See :ref:`minigallery_order`
 for details.
 

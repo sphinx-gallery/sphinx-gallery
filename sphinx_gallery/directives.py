@@ -132,7 +132,8 @@ class MiniGallery(Directive):
             raise self.warning(f'"{self.name}" directive disabled.')
 
         # Retrieve the backreferences directory
-        config = self.state.document.settings.env.config
+        env = self.state.document.settings.env
+        config = env.config
         backreferences_dir = config.sphinx_gallery_conf["backreferences_dir"]
         if backreferences_dir is None:
             logger.warning(
@@ -206,8 +207,6 @@ class MiniGallery(Directive):
         if len(file_paths) == 0:
             return []
 
-        lines.append(THUMBNAIL_PARENT_DIV)
-
         # sort on the file path
         if config.sphinx_gallery_conf["minigallery_sort_order"] is None:
             sortkey = None
@@ -224,18 +223,17 @@ class MiniGallery(Directive):
         else:
             sorted_items = sorted(file_paths.items())
 
+        current_doc = Path(env.docname)
+        thumbnails = []
         for path, path_info in sorted_items:
-            if path_info.intro is not None:
-                thumbnail = _thumbnail_div(
-                    path_info.target_dir,
-                    src_dir,
-                    path.name,
-                    path_info.intro,
-                    path_info.title,
-                )
-            else:
-                target_dir = self._get_target_dir(config, src_dir, path, path_info.arg)
-                # Get thumbnail
+            target_dir = path_info.target_dir or self._get_target_dir(
+                config, src_dir, path, path_info.arg
+            )
+            if Path(os.path.relpath(target_dir, src_dir), path.stem) == current_doc:
+                continue
+
+            intro, title = path_info.intro, path_info.title
+            if intro is None:
                 # TODO: ideally we would not need to parse file (again) here
                 _, script_blocks = split_code_and_text_blocks(
                     str(path), return_node=False
@@ -243,10 +241,14 @@ class MiniGallery(Directive):
                 intro, title = extract_intro_and_title(
                     str(path), script_blocks[0].content
                 )
+            thumbnails.append(
+                _thumbnail_div(target_dir, src_dir, path.name, intro, title)
+            )
 
-                thumbnail = _thumbnail_div(target_dir, src_dir, path.name, intro, title)
-            lines.append(thumbnail)
-
+        if not thumbnails:
+            return []
+        lines.append(THUMBNAIL_PARENT_DIV)
+        lines.extend(thumbnails)
         lines.append(THUMBNAIL_PARENT_DIV_CLOSE)
         text = "\n".join(lines)
         include_lines = statemachine.string2lines(text, convert_whitespace=True)

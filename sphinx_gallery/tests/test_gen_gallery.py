@@ -1166,6 +1166,34 @@ def test_minigallery_duplicate_object_path_input(sphinx_app_wrapper):
     assert file_numbers == ["1"]
 
 
+@pytest.mark.add_conf(
+    content="""
+sphinx_gallery_conf = {
+    'examples_dirs': 'src',
+    'gallery_dirs': 'ex',
+    'backreferences_dir': 'gen_modules/backreferences',
+    'doc_module': ('sphinx_gallery',),
+}"""
+)
+def test_minigallery_excludes_current_example(sphinx_app_wrapper):
+    """An example can reference itself through an object or a path."""
+    src = sphinx_app_wrapper.srcdir / "src"
+    with (src / "plot_1.py").open("a", encoding="utf-8") as example:
+        example.write(
+            "#\n# .. minigallery:: sphinx_gallery.py_source_parser.Block\n"
+            "#     :add-heading: Related examples\n"
+        )
+    with (src / "plot_2.py").open("a", encoding="utf-8") as example:
+        example.write("\n# %%\n# .. minigallery:: src/plot_*.py\n")
+
+    app = sphinx_app_wrapper.build_sphinx_app()
+    gallery = Path(app.outdir, "ex")
+    first = gallery / "plot_1.html"
+    assert _get_minigallery_thumbnails(first) == ["2"]
+    assert "Related examples" not in first.read_text(encoding="utf-8")
+    assert _get_minigallery_thumbnails(gallery / "plot_2.html") == ["1", "3"]
+
+
 def test_write_computation_times_noop(sphinx_app_wrapper):
     app = sphinx_app_wrapper.create_sphinx_app()
     write_computation_times(app.config.sphinx_gallery_conf, None, [])
