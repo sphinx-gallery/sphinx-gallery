@@ -155,6 +155,36 @@ def test_identify_names(unicode_sample, gallery_conf):
     assert expected == res
 
 
+def test_get_mapping_handles_getmodule_attribute_error(monkeypatch):
+    """An introspection failure must not stop other names or import fallback."""
+
+    class Problem(list):
+        pass
+
+    getmodule = sg.inspect.getmodule
+
+    def getmodule_with_failure(obj):
+        if obj is Problem:
+            raise AttributeError("__module__")
+        return getmodule(obj)
+
+    monkeypatch.setattr(sg.inspect, "getmodule", getmodule_with_failure)
+    blocks = [Block("code", "from demo import Problem as problem\nproblem\nnormal", 1)]
+    names = sg.identify_names(
+        blocks, sg._make_ref_regex(), {"problem": Problem, "normal": str}
+    )
+    problem = {
+        (entry["module"], entry["name"], entry["is_class"])
+        for entry in names["problem"]
+    }
+    normal = {
+        (entry["module"], entry["name"], entry["is_class"]) for entry in names["normal"]
+    }
+    assert ("demo", "Problem", False) in problem
+    assert ("builtins", "list", True) in problem
+    assert ("builtins", "str", True) in normal
+
+
 @pytest.mark.parametrize(("mock", "short_module"), [("same", "A"), ("diff", "A.B")])
 def test_get_short_module_name(mock, short_module):
     """Check `_get_short_module_name` correctly finds shortest module."""
