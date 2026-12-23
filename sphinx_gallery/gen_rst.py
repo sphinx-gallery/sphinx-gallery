@@ -1452,7 +1452,7 @@ def _make_dummy_images(
             if isinstance(dummy_image, bool) or not isinstance(dummy_image, int):
                 raise ExtensionError(
                     "sphinx_gallery_dummy_images setting is not an integer, "
-                    "got {dummy_image!r}"
+                    f"got {dummy_image!r}"
                 )
 
             image_path_iterator = script_vars["image_path_iterator"]
