@@ -3,6 +3,7 @@
 from textwrap import dedent
 
 import pytest
+from sphinx.errors import ExtensionError
 
 from sphinx_gallery.block_parser import BlockParser
 from sphinx_gallery.gen_gallery import DEFAULT_GALLERY_CONF
@@ -234,3 +235,9 @@ int main(int argc, char** argv) {
     cleaned = parser.remove_ignore_blocks(blocks[3].content)
     assert "secret" not in cleaned
     assert "y == 4" in cleaned
+
+    # a block can begin with the start flag, and the number of flags must match
+    start, end = "// sphinx_gallery_start_ignore\n", "// sphinx_gallery_end_ignore\n"
+    assert parser.remove_ignore_blocks(f"{start}y = 5;\n{end}y++;\n") == "y++;\n"
+    with pytest.raises(ExtensionError, match="must have a matching"):
+        parser.remove_ignore_blocks(f"y++;\n{start}y = 5;\n{end}{end}")
