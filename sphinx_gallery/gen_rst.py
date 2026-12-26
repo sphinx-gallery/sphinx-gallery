@@ -56,6 +56,7 @@ from .interactive_example import (
 )
 from .notebook import jupyter_notebook, save_notebook
 from .scrapers import (
+    _KNOWN_IMG_EXTS,
     ImagePathIterator,
     _find_image_ext,
     _reset_dict,
@@ -480,9 +481,14 @@ def save_thumbnail(
         "failing_thumbnail", True
     ):
         img = Path(glr_path_static()) / "broken_example.png"
+        ext = "png"
     elif thumbnail_image_path.exists():
         img = thumbnail_image_path
-    elif not thumb_file.exists():
+    elif (
+        not _find_image_ext(thumb_file)[0].exists()
+        or script_vars.get("passing")
+        or "formatted_exception" in script_vars
+    ):
         # create something to replace the thumbnail
         default_thumb_path = gallery_conf["default_thumb_file"]
         if default_thumb_path is None:
@@ -503,6 +509,11 @@ def save_thumbnail(
     fname_old = Path(f"{thumb_file.with_suffix('')}")
     fname_old = fname_old.with_name(fname_old.name[:-3] + ext)
     _replace_md5(thumb_file, fname_old=fname_old)
+    # Remove stale thumbnails with other extensions (e.g. a broken .png
+    # shadowing a new .svg) so _find_image_ext picks the updated one.
+    for other_ext in _KNOWN_IMG_EXTS:
+        if other_ext != ext:
+            fname_old.with_suffix(f".{other_ext}").unlink(missing_ok=True)
 
 
 def _get_gallery_header(
