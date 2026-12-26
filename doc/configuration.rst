@@ -2612,6 +2612,10 @@ configuration, e.g.::
         'thumbnail_size': (250, 250),
     }
 
+With Docutils 0.21 or later, gallery and mini-gallery thumbnails use native
+lazy loading. Browsers can defer downloading thumbnails until they approach
+the viewport. This does not change how images in the examples load.
+
 The gallery uses various CSS classes to display these thumbnails, which
 default to maximum 160x112px. To change this you can modify the default CSS by
 including your own CSS file via the Sphinx configuration

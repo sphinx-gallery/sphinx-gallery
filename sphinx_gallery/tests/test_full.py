@@ -13,6 +13,7 @@ import time
 from io import StringIO
 from pathlib import Path
 
+import docutils
 import lxml.etree
 import lxml.html
 import pytest
@@ -321,6 +322,16 @@ def test_user_index_download(sphinx_app):
     src_dir = Path(sphinx_app.srcdir) / "auto_examples_rst_index"
     assert (src_dir / "auto_examples_rst_index_jupyter.zip").is_file()
     assert (src_dir / "auto_examples_rst_index_python.zip").is_file()
+
+
+def test_thumbnail_loading(sphinx_app):
+    """Only request lazy loading where the image directive supports it."""
+    index = Path(sphinx_app.outdir, "auto_examples", "index.html")
+    tree = lxml.html.fromstring(index.read_text(encoding="utf-8"))
+    thumbnails = tree.xpath('//div[@class="sphx-glr-thumbcontainer"]//img')
+    assert thumbnails
+    if docutils.__version_info__ >= (0, 21):
+        assert all(img.get("loading") == "lazy" for img in thumbnails)
 
 
 def test_thumbnail_path(sphinx_app, tmp_path):
