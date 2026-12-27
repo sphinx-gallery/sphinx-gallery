@@ -12,7 +12,7 @@ A simple example
 
 Sphinx-Gallery expects each Python file to have two things:
 
-1. **A docstring**, written in reST, that defines the
+1. **A docstring or a text cell**, written in reST, that defines the
    header for the example. It must begin by defining a reST title. The title
    may contain any punctuation mark but cannot start with the same punctuation
    mark repeated more than 3 times. For example::
@@ -23,6 +23,16 @@ Sphinx-Gallery expects each Python file to have two things:
 
     This example doesn't do much, it just makes a simple plot
     """
+
+   To use a text cell, start the file with a :ref:`block splitter <embedding_rst>`
+   and write the same reST as comments immediately below it::
+
+    # %%
+    # "This" is my example-script
+    # ===========================
+    #
+    # This example doesn't do much, it just makes a simple plot
+
 2. **Python code**. This can be any valid Python code that you wish. Any
    Matplotlib images that are generated will be saved to disk, and
    the reST generated will display these images with the built examples. By

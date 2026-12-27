@@ -47,6 +47,14 @@ END_IGNORE_FLAG = FLAG_START + "sphinx_gallery_end_ignore"
 IGNORE_BLOCK_PATTERN = re.compile(
     rf"{START_IGNORE_FLAG}(?:[\s\S]*?){END_IGNORE_FLAG}\n?", re.MULTILINE
 )
+CELL_PATTERN = re.compile(
+    r"(?P<header_line>^#{20,}.*|^# ?%%.*)\s(?P<text_content>(?:^#.*\s?)*)",
+    flags=re.M,
+)
+
+
+def _cell_text(content: str) -> str:
+    return dedent(re.sub("^#", "", content, flags=re.M)).lstrip()
 
 
 def parse_source_file(filename: PathLikeStr) -> tuple[ast.Module | None, str]:
@@ -74,16 +82,16 @@ def parse_source_file(filename: PathLikeStr) -> tuple[ast.Module | None, str]:
 
 
 def _get_docstring_and_rest(filename: Path) -> tuple[str, str, int, ast.Module | None]:
-    """Separate ``filename`` content between docstring and the rest.
+    """Separate the opening docstring or text cell from the rest of the file.
 
     Strongly inspired from ast.get_docstring.
 
     Returns
     -------
     docstring : str
-        docstring of ``filename``
+        Opening text of ``filename``.
     rest : str
-        ``filename`` content without the docstring
+        ``filename`` content after the opening text.
     lineno : int
         The line number.
     node : ast.Module
@@ -105,18 +113,21 @@ def _get_docstring_and_rest(filename: Path) -> tuple[str, str, int, ast.Module |
         node.body
         and isinstance(node.body[0], ast.Expr)
         and isinstance(node.body[0].value, ast.Constant)
+        and isinstance(node.body[0].value.value, str)
     ):
+        cell = CELL_PATTERN.match(content)
+        if cell and (text := _cell_text(cell["text_content"])):
+            lineno = cell[0].count("\n") + 1
+            return text.rstrip("\n"), content[cell.end() :], lineno, node
         raise ExtensionError(
-            'Could not find docstring in file "{}". '
-            "A docstring is required by sphinx-gallery "
+            'Could not find docstring or opening text cell in file "{}". '
+            "One is required by sphinx-gallery "
             'unless the file is ignored by "ignore_pattern"'.format(filename)
         )
 
     # Python 3.7+ way
     docstring = ast.get_docstring(node)
     assert docstring is not None  # should be guaranteed above
-    # This is just for backward compat
-    assert isinstance(node.body[0].value.value, str)
     if node.body[0].value.value[:1] == "\n":
         # just for strict backward compat here
         docstring = "\n" + docstring
@@ -224,18 +235,12 @@ def split_code_and_text_blocks(source_file: PathLikeStr, return_node: bool = Fal
 
     file_conf = extract_file_config(rest_of_content)
 
-    pattern = re.compile(
-        r"(?P<header_line>^#{20,}.*|^# ?%%.*)\s(?P<text_content>(?:^#.*\s?)*)",
-        flags=re.M,
-    )
-    sub_pat = re.compile("^#", flags=re.M)
-
     comment_rows = _column0_comment_rows(rest_of_content)
     line_starts = [0] + [m.end() for m in re.finditer("\n", rest_of_content)]
 
     def _headers():
         pos = 0
-        while match := pattern.search(rest_of_content, pos):
+        while match := CELL_PATTERN.search(rest_of_content, pos):
             row = bisect_right(line_starts, match.start())
             if comment_rows is None or row in comment_rows:
                 yield match
@@ -255,7 +260,7 @@ def split_code_and_text_blocks(source_file: PathLikeStr, return_node: bool = Fal
 
         lineno += 1  # Ignored header line of hashes.
         text_content = match.group("text_content")
-        text_block_content = dedent(re.sub(sub_pat, "", text_content)).lstrip()
+        text_block_content = _cell_text(text_content)
         if text_block_content.strip():
             blocks.append(Block("text", text_block_content, lineno))
         lineno += text_content.count("\n")
