@@ -239,5 +239,6 @@ int main(int argc, char** argv) {
     # a block can begin with the start flag, and the number of flags must match
     start, end = "// sphinx_gallery_start_ignore\n", "// sphinx_gallery_end_ignore\n"
     assert parser.remove_ignore_blocks(f"{start}y = 5;\n{end}y++;\n") == "y++;\n"
-    with pytest.raises(ExtensionError, match="must have a matching"):
-        parser.remove_ignore_blocks(f"y++;\n{start}y = 5;\n{end}{end}")
+    for block in (f"{start}y = 5;\n", f"{start}y = 5;\n{end}{end}"):
+        with pytest.raises(ExtensionError, match="must have a matching"):
+            parser.remove_ignore_blocks(f"y++;\n{block}")
