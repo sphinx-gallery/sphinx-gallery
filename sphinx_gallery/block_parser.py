@@ -366,8 +366,10 @@ class BlockParser:
         code_block : str
             A code segment.
         """
-        num_start_flags = len(re.findall(self.start_ignore_flag, code_block))
-        num_end_flags = len(re.findall(self.end_ignore_flag, code_block))
+        num_start_flags = len(
+            re.findall(self.start_ignore_flag, code_block, re.MULTILINE)
+        )
+        num_end_flags = len(re.findall(self.end_ignore_flag, code_block, re.MULTILINE))
 
         if num_start_flags != num_end_flags:
             raise ExtensionError(
