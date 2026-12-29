@@ -22,6 +22,7 @@ from pathlib import Path
 from typing import Any, TypeAlias
 
 import sphinx.util
+from docutils.parsers.rst.states import Inliner
 from sphinx.errors import ExtensionError
 
 from .py_source_parser import Block, split_code_and_text_blocks
@@ -118,7 +119,7 @@ _REF_RE = re.compile(
     r"(?P<literal>``[^`]+``|::.*(?:\n(?:[ \t]+.*)?)+)"
     r"|`(?P<label>[^`<]+)<(?P<embedded>[^`>]+)_>`_"  # `label <name_>`_
     r"|`(?P<phrase>[^`]+)`_"  # `name`_
-    r"|(?<![\w.])(?P<simple>\w+)_\b"  # name_ (but not est.coef_)
+    rf"|(?<![\w.])(?P<simple>{Inliner.simplename})_\b"
 )
 
 

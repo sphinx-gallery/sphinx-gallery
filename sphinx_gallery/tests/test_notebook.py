@@ -193,8 +193,11 @@ Unknown targets and literals are left alone: `unknown`_, alias_, est.mylink_,
     b = mylink_
 
 Targets from the block itself win: local_.
+See scikit-learn_ and unknown-learn_.
 
 .. _local: https://local.example.com
+.. _learn: https://example.com/learn
+.. _scikit-learn: https://scikit-learn.org
 """
     markdown = """\
 See [mylink](https://example.com), [mylink](https://example.com), [some text](https://example.com) and [My Other Link](https://example.org).
@@ -205,6 +208,7 @@ Unknown targets and literals are left alone: `unknown`_, alias_, est.mylink_,
     b = mylink_
 
 Targets from the block itself win: [local](https://local.example.com).
+See [scikit-learn](https://scikit-learn.org) and unknown-learn_.
 
 """  # noqa: E501
     assert rst2md(rst, gallery_conf, "", {}) == markdown
