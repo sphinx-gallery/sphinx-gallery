@@ -21,9 +21,10 @@ def test_get_docstring_and_rest(unicode_sample, tmp_path, monkeypatch):
     assert sg._get_docstring_and_rest(unicode_sample)[:3] == (docstring, rest, lineno)
     # degenerate
     fname = tmp_path / "temp"
-    fname.write_text('print("hello")\n')
-    with pytest.raises(ExtensionError, match="Could not find docstring"):
-        sg._get_docstring_and_rest(fname)
+    for prefix in ("", "# %%\n"):
+        fname.write_text(prefix + 'print("hello")\n')
+        with pytest.raises(ExtensionError, match="Could not find docstring"):
+            sg._get_docstring_and_rest(fname)
     fname.write_text("print hello\n")
     assert sg._get_docstring_and_rest(fname)[0] == sg.SYNTAX_ERROR_DOCSTRING
     monkeypatch.setattr(sg, "parse_source_file", lambda x: ("", None))
@@ -122,6 +123,22 @@ def test_split_cell_markers(tmp_path):
     )
     assert [b[0] for b in blocks] == ["text", "code", "text", "code", "code"]
     assert blocks[2][1] == "Some text\n"
+
+
+@pytest.mark.parametrize("marker", ["# %%", "#%%", "#" * 20])
+def test_leading_text_cell(tmp_path, marker):
+    """A text cell can introduce an example without a module docstring."""
+    fname = tmp_path / "example.py"
+    fname.write_text(
+        f"{marker}\n# Title\n# =====\n#\n# Intro\n\nx = 1\n# %%\n# Next\nprint(x)\n"
+    )
+    _, blocks = sg.split_code_and_text_blocks(fname)
+    assert blocks == [
+        ("text", "Title\n=====\n\nIntro", 1),
+        ("code", "\nx = 1\n", 6),
+        ("text", "Next\n", 9),
+        ("code", "print(x)\n", 10),
+    ]
 
 
 @pytest.mark.parametrize("marker", ["# %%", "#" * 20, "# %% [markdown]"])
