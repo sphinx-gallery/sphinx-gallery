@@ -918,6 +918,71 @@ def test_thumbnail_path_not_found_warns(
     assert Path(log_collector.warning.call_args[0][1]) == expected_path
 
 
+@pytest.mark.parametrize("kind", ["no_image", "svg_image"])
+def test_broken_thumbnail_replaced_on_fix(gallery_conf, req_pil, tmp_path, kind):
+    """Test that a broken thumbnail is replaced once a failing example is fixed."""
+    gallery_conf.update(image_scrapers=(), reset_modules=())
+    broken_ref = tmp_path / "broken_ref.png"
+    no_img_ref = tmp_path / "no_img_ref.png"
+    sg.scale_image(
+        Path(sg.glr_path_static(), "broken_example.png"),
+        broken_ref,
+        *gallery_conf["thumbnail_size"],
+    )
+    sg.scale_image(
+        Path(sg.glr_path_static(), "no_image.png"),
+        no_img_ref,
+        *gallery_conf["thumbnail_size"],
+    )
+
+    header = '"""\nTitle\n=====\n"""'
+    _generate_rst(
+        gallery_conf, "plot_broken.py", [header, 'raise RuntimeError("boom")']
+    )
+    thumb_dir = Path(gallery_conf["gallery_dir"], "images", "thumb")
+    thumb_png = thumb_dir / "sphx_glr_plot_broken_thumb.png"
+    assert thumb_png.is_file()
+    assert sg.get_md5sum(thumb_png) == sg.get_md5sum(broken_ref)
+
+    if kind == "no_image":
+        fixed = [header, 'print("fixed")']
+    else:
+        svg_src = Path(gallery_conf["src_dir"], "custom.svg")
+        svg_src.write_text(
+            '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"></svg>',
+            encoding="utf-8",
+        )
+        fixed = [
+            header,
+            '# sphinx_gallery_thumbnail_path = "custom.svg"',
+            'print("ok")',
+        ]
+
+    _generate_rst(gallery_conf, "plot_broken.py", fixed)
+
+    if kind == "no_image":
+        assert thumb_png.is_file()
+        assert sg.get_md5sum(thumb_png) == sg.get_md5sum(no_img_ref)
+    else:
+        thumb_svg = thumb_dir / "sphx_glr_plot_broken_thumb.svg"
+        assert thumb_svg.is_file()
+        assert not thumb_png.exists()
+        assert sg._find_image_ext(thumb_png) == (thumb_svg, "svg")
+
+
+def test_existing_thumbnail_preserved_when_not_executed(gallery_conf, req_pil):
+    """Test that an existing thumbnail is kept when plot_gallery is False."""
+    gallery_conf.update(image_scrapers=(), reset_modules=(), plot_gallery=False)
+    thumb_dir = Path(gallery_conf["gallery_dir"], "images", "thumb")
+    thumb_dir.mkdir(parents=True)
+    thumb_png = thumb_dir / "sphx_glr_plot_keep_thumb.png"
+    sentinel = b"existing-thumbnail"
+    thumb_png.write_bytes(sentinel)
+
+    _generate_rst(gallery_conf, "plot_keep.py", ['"""\nTitle\n=====\n"""', "x = 1"])
+    assert thumb_png.read_bytes() == sentinel
+
+
 def test_zip_python(gallery_conf):
     """Test generated zipfiles are not corrupt and have expected name and contents."""
     gallery_conf.update(examples_dir=os.path.join(gallery_conf["src_dir"], "examples"))
