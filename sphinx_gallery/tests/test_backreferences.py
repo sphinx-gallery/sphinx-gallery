@@ -5,6 +5,7 @@
 import sys
 from unittest.mock import MagicMock, patch
 
+import docutils
 import pytest
 from sphinx.errors import ExtensionError
 
@@ -20,7 +21,7 @@ REFERENCE = r"""
 .. only:: html
 
   .. image:: /fake_dir/images/thumb/sphx_glr_test_file_thumb.png
-    :alt:
+    :alt:{2}
 
   :doc:`/fake_dir/test_file`
 
@@ -83,7 +84,8 @@ def test_thumbnail_div(content, tooltip, is_backref):
 """
     else:
         extra = ""
-    reference = REFERENCE.format(tooltip, extra)
+    loading = "\n    :loading: lazy" if docutils.__version_info__ >= (0, 21) else ""
+    reference = REFERENCE.format(tooltip, extra, loading)
     assert html_div == reference
 
 

@@ -20,6 +20,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, NamedTuple
 
 import sphinx.util
+from docutils.parsers.rst.directives.images import Image
 from sphinx.errors import ExtensionError
 
 from ._dummy import DummyClass  # noqa: F401
@@ -319,7 +320,7 @@ THUMBNAIL_TEMPLATE = """
 .. only:: html
 
   .. image:: /{thumbnail}
-    :alt:
+    :alt:{loading}
 
   :doc:`{doc_name}`
 
@@ -401,6 +402,9 @@ def _thumbnail_div(
     return template.format(
         intro=escape(intro),
         thumbnail=thumb,
+        loading="\n    :loading: lazy"
+        if "loading" in (Image.option_spec or {})
+        else "",
         title=title,
         doc_name=doc_name,
         tags=tag_html_attr,
