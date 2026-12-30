@@ -117,11 +117,19 @@ _ANIMATION_RST = """
         {0}
 """
 _ANIMATION_VIDEO_RST = """
-.. video:: {video}
-   :class: sphx-glr-single-img
-   :height: {height}
-   :width: {width}
+.. only:: html
+
+    .. video:: {video}
+       :class: sphx-glr-single-img
+       :height: {height}
+       :width: {width}
 {options}
+"""
+# The builder must be checked by Sphinx at write time rather than by us, because the
+# generated rst of an unchanged example is reused by builds with other builders.
+_ANIMATION_STILL_RST = """
+.. only:: not html
+{0}
 """
 
 
@@ -154,13 +162,11 @@ def matplotlib_scraper(
         the images. This is often produced by :func:`figure_rst`.
     """
     # Do not use _import_matplotlib() to avoid potentially changing the backend
-    import matplotlib
     import matplotlib.pyplot as plt
     from matplotlib.animation import Animation
 
     image_path_iterator = block_vars["image_path_iterator"]
     image_rsts = []
-    srcset = gallery_conf["image_srcset"]
 
     # Check for animations
     anims = {}
@@ -177,55 +183,9 @@ def matplotlib_scraper(
         fig = plt.figure(fig_num)
         # Deal with animations
         if anim := anims.get(fig):
-            image_rsts.append(_anim_rst(anim, image_path, gallery_conf))
+            image_rsts.append(_anim_rst(anim, image_path, gallery_conf, kwargs))
             continue
-        # get fig titles
-        fig_titles = _matplotlib_fig_titles(fig)
-        to_rgba = matplotlib.colors.colorConverter.to_rgba
-        # shallow copy should be fine here, just want to avoid changing
-        # "kwargs" for subsequent figures processed by the loop
-        these_kwargs = kwargs.copy()
-        for attr in ["facecolor", "edgecolor"]:
-            fig_attr = getattr(fig, "get_" + attr)()
-            default_attr = matplotlib.rcParams["figure." + attr]
-            if to_rgba(fig_attr) != to_rgba(default_attr) and attr not in kwargs:
-                these_kwargs[attr] = fig_attr
-
-        # save the figures, and populate the srcsetpaths
-        try:
-            fig.savefig(image_path, **these_kwargs)
-            dpi0 = matplotlib.rcParams["savefig.dpi"]
-            if dpi0 == "figure":
-                dpi0 = fig.dpi
-            dpi0 = these_kwargs.get("dpi", dpi0)
-            srcsetpaths_dict: SrcsetMap = {0: image_path}
-
-            # save other srcset paths, keyed by multiplication factor:
-            for mult in srcset:
-                multst = f"{mult:.2f}".replace(".", "_")
-                name = f"{image_path.stem}_{multst}x{image_path.suffix}"
-                this_hipath = image_path.parent / PurePosixPath(name)
-                hikwargs = {**these_kwargs, "dpi": mult * dpi0}
-                fig.savefig(this_hipath, **hikwargs)
-                srcsetpaths_dict[mult] = this_hipath
-            srcsetpaths: list[SrcsetMap] = [srcsetpaths_dict]
-        except Exception:
-            plt.close("all")
-            raise
-
-        if "images" in gallery_conf["compress_images"]:
-            # key 0 is image_path itself, so this covers it as well
-            for hipath in srcsetpaths[0].values():
-                optipng(Path(hipath), gallery_conf["compress_images_args"])
-
-        image_rsts.append(
-            figure_rst(
-                [image_path],
-                gallery_conf["src_dir"],
-                fig_titles,
-                srcsetpaths=srcsetpaths,
-            )
-        )
+        image_rsts.append(_save_figure_rst(fig, image_path, gallery_conf, kwargs))
 
     # Determine whether single-img should be converted to multi-img
     convert_to_multi_image = True  # default is to convert
@@ -253,10 +213,63 @@ def matplotlib_scraper(
     return rst
 
 
+def _save_figure_rst(
+    fig: matplotlib.figure.Figure,
+    image_path: PurePosixPath,
+    gallery_conf: GalleryConfig,
+    kwargs: dict[str, Any],
+) -> str:
+    """Save a figure (and its srcset variants) and return the rst to embed it."""
+    import matplotlib
+    import matplotlib.pyplot as plt
+
+    fig_titles = _matplotlib_fig_titles(fig)
+    to_rgba = matplotlib.colors.colorConverter.to_rgba
+    # shallow copy should be fine here, just want to avoid changing
+    # "kwargs" for subsequent figures
+    these_kwargs = kwargs.copy()
+    for attr in ["facecolor", "edgecolor"]:
+        fig_attr = getattr(fig, "get_" + attr)()
+        default_attr = matplotlib.rcParams["figure." + attr]
+        if to_rgba(fig_attr) != to_rgba(default_attr) and attr not in kwargs:
+            these_kwargs[attr] = fig_attr
+
+    # save the figures, and populate the srcsetpaths
+    try:
+        fig.savefig(image_path, **these_kwargs)
+        dpi0 = matplotlib.rcParams["savefig.dpi"]
+        if dpi0 == "figure":
+            dpi0 = fig.dpi
+        dpi0 = these_kwargs.get("dpi", dpi0)
+        srcsetpaths: SrcsetMap = {0: image_path}
+
+        # save other srcset paths, keyed by multiplication factor:
+        for mult in gallery_conf["image_srcset"]:
+            multst = f"{mult:.2f}".replace(".", "_")
+            name = f"{image_path.stem}_{multst}x{image_path.suffix}"
+            this_hipath = image_path.parent / PurePosixPath(name)
+            hikwargs = {**these_kwargs, "dpi": mult * dpi0}
+            fig.savefig(this_hipath, **hikwargs)
+            srcsetpaths[mult] = this_hipath
+    except Exception:
+        plt.close("all")
+        raise
+
+    if "images" in gallery_conf["compress_images"]:
+        # key 0 is image_path itself, so this covers it as well
+        for hipath in srcsetpaths.values():
+            optipng(Path(hipath), gallery_conf["compress_images_args"])
+
+    return figure_rst(
+        [image_path], gallery_conf["src_dir"], fig_titles, srcsetpaths=[srcsetpaths]
+    )
+
+
 def _anim_rst(
     anim: matplotlib.animation.Animation,
     image_path: PurePosixPath,
     gallery_conf: GalleryConfig,
+    kwargs: dict[str, Any],
 ) -> str:
     from matplotlib import rcParams
     from matplotlib.animation import FFMpegWriter, ImageMagickWriter
@@ -274,7 +287,20 @@ def _anim_rst(
         writer = "imagemagick"
     else:
         writer = None
-    anim.save(gif_image_path, writer=writer, dpi=use_dpi)
+
+    # Not just image_path, as _find_image_ext would prefer it over the GIF thumbnail
+    still_path = image_path.with_name(f"{image_path.stem}_still{image_path.suffix}")
+    still = ""
+
+    def save_still(frame: int, total_frames: int | None) -> None:
+        # Called once each frame has been drawn. Saving the first one from here avoids
+        # another pass over the frames, which may come from an exhaustible generator.
+        nonlocal still
+        if frame == 0:
+            still = _save_figure_rst(fig, still_path, gallery_conf, kwargs)
+
+    anim.save(gif_image_path, writer=writer, dpi=use_dpi, progress_callback=save_still)
+    still = _ANIMATION_STILL_RST.format(indent(still, "    "))
 
     _, fmt = gallery_conf["matplotlib_animations"]
     # Formats that are embedded in rst
@@ -289,7 +315,7 @@ def _anim_rst(
         html = anim.to_jshtml()
     if html is not None:
         html = indent(html, "     ")
-        return _ANIMATION_RST.format(html)
+        return _ANIMATION_RST.format(html) + still
 
     # Formats that are saved and use `video` directive
     video = Path(image_path).with_suffix(f".{fmt}")
@@ -305,9 +331,9 @@ def _anim_rst(
         video=f"/{video_uri}",
         width=int(fig_size[0] * dpi),
         height=int(fig_size[1] * dpi),
-        options="".join(f"   :{opt}:\n" for opt in options),
+        options="".join(f"       :{opt}:\n" for opt in options),
     )
-    return html
+    return html + still
 
 
 _scraper_dict: dict[str, Callable[..., str]] = dict(
@@ -496,8 +522,8 @@ def figure_rst(
         alt = fig_titles
     elif figure_list:
         file_name = Path(figure_list[0]).name
-        # remove ext & 'sphx_glr_' from start & n#'s from end
-        file_name_noext = Path(file_name).stem[9:-4]
+        # remove ext & 'sphx_glr_' from start & n#'s (& animation suffix) from end
+        file_name_noext = Path(file_name).stem.removesuffix("_still")[9:-4]
         # replace - & _ with \s
         file_name_final = re.sub(r"[-,_]", " ", file_name_noext)
         alt = file_name_final
