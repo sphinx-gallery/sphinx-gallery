@@ -150,6 +150,7 @@ DEFAULT_GALLERY_CONF = {
     "default_thumb_file": None,
     "line_numbers": False,
     "nested_sections": True,
+    "gallery_index_orphan": True,
     "prefer_full_module": set(),
     "api_usage_ignore": ".*__.*__",
     "show_api_usage": False,  # if this changes, change write_api_entries, too
@@ -410,6 +411,7 @@ def _fill_gallery_conf_defaults(
     # `_bool_eval` to allow setting via `sphinx-build -D`
     for key in (
         "download_all_examples",
+        "gallery_index_orphan",
         "inspect_global_variables",
         "nested_sections",
         "only_warn_on_example_error",
@@ -877,8 +879,9 @@ def generate_gallery_rst(app: Sphinx) -> None:
             # Create root gallery index.rst
             if sg_root_index:
                 assert this_content is not None  # for type narrowing
-                # :orphan: to suppress "not included in TOCTREE" sphinx warnings
-                indexst = ":orphan:\n\n" + this_content
+                if gallery_conf["gallery_index_orphan"]:
+                    indexst = ":orphan:\n\n"
+                indexst += this_content
                 # Write toctree with gallery items from gallery root folder
                 if len(this_toctree_items) > 0:
                     this_toctree = _format_toctree(this_toctree_items)

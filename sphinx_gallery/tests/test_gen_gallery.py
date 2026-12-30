@@ -168,6 +168,18 @@ def test_default_config(sphinx_app_wrapper):
     assert "already present" in str(excinfo.value)
 
 
+@pytest.mark.parametrize(
+    "overrides, orphan",
+    [({}, True), ({"sphinx_gallery_conf.gallery_index_orphan": "False"}, False)],
+)
+def test_gallery_index_orphan(sphinx_app_wrapper, overrides, orphan):
+    """The generated gallery index is an orphan by default (gh-854)."""
+    sphinx_app_wrapper.kwargs["confoverrides"] = overrides
+    app = sphinx_app_wrapper.create_sphinx_app()
+    index = Path(app.srcdir, "auto_examples", "index.rst")
+    assert index.read_text("utf-8").startswith(":orphan:") is orphan
+
+
 def test_serializable(sphinx_app_wrapper):
     """Test that the default config is serializable."""
     bad = list()

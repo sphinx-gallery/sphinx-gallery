@@ -34,6 +34,7 @@ file, inside a ``sphinx_gallery_conf`` dictionary.
 - ``subsection_order`` (:ref:`sub_gallery_order`)
 - ``within_subsection_order`` (:ref:`within_gallery_order`)
 - ``nested_sections`` (:ref:`nested_sections`)
+- ``gallery_index_orphan`` (:ref:`gallery_index_orphan`)
 
 **Example execution**
 
@@ -2942,6 +2943,17 @@ each header followed by a toctree that links to every example in the
 parent gallery/subsection.
 For some themes, sidebars generated using these toctrees would list all gallery items
 with a flat structure and not reflect the nested folder structure of sub-galleries.
+
+.. _gallery_index_orphan:
+
+Checking gallery indexes in the toctree
+=======================================
+
+By default, Sphinx-Gallery adds ``:orphan:`` to each generated gallery root
+``index.rst``. This suppresses Sphinx's warning when the index is missing from
+all toctrees. To catch missing gallery links, set ``gallery_index_orphan`` to
+``False`` in ``sphinx_gallery_conf``. This option leaves subsection indexes and
+:ref:`indexes you supply <manual_passthrough>` unchanged.
 
 .. _manual_passthrough:
 
