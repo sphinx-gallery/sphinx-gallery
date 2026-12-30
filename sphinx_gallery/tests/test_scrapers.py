@@ -374,3 +374,66 @@ def test_figure_srcset_in_directory_with_spaces(sphinx_app_wrapper):
     assert 'srcset="_images/my%20plot.png, _images/my%20plot_2x.png 2.00x"' in html
     for path in (normal, hidpi):
         assert (outdir / "_images" / path.name).read_bytes() == path.read_bytes()
+
+
+@pytest.mark.add_conf(
+    content="""
+import os
+sphinx_gallery_conf = {
+    'examples_dirs': 'src',
+    'gallery_dirs': 'ex',
+    'filename_pattern': 'plot_anim',
+    'image_srcset': ['2x'],
+    'matplotlib_animations': (True, os.environ['SG_TEST_ANIM_FORMAT']),
+}
+"""
+)
+@pytest.mark.add_file(
+    file={
+        "index.rst": "Title\n=====\n\n.. toctree::\n\n   ex/index\n",
+        Path("src") / "plot_anim.py": '''\
+"""
+Animation
+=========
+"""
+import matplotlib.pyplot as plt
+from matplotlib.animation import FuncAnimation
+
+fig, ax = plt.subplots(facecolor="r")
+ani = FuncAnimation(fig, lambda ii: ax.set_facecolor("bg"[ii]), 2, init_func=list)
+other_fig = plt.figure()
+''',
+    }
+)
+@pytest.mark.parametrize("fmt", ("jshtml", "mp4"))
+def test_animation_still(sphinx_app_wrapper, monkeypatch, fmt):
+    """Test that non-HTML builders get the first frame of an animation."""
+    animation = pytest.importorskip("matplotlib.animation")
+    if fmt == "mp4":
+        pytest.importorskip("sphinxcontrib.video")
+        if not animation.writers.is_available("ffmpeg"):
+            pytest.skip("ffmpeg is not available")
+    monkeypatch.setenv("SG_TEST_ANIM_FORMAT", fmt)
+    build_dir = Path(sphinx_app_wrapper.outdir)
+    still = "sphx_glr_plot_anim_001_still"
+    animated = dict(jshtml="new Animation(", mp4="<video ")[fmt]
+
+    # The example only runs in the first build, the others reuse its rst and doctree
+    out = dict()
+    for builder, fname in (("html", "ex/plot_anim.html"), ("latex", "*.tex")):
+        sphinx_app_wrapper.buildername = builder
+        sphinx_app_wrapper.outdir = build_dir / builder
+        app = sphinx_app_wrapper.build_sphinx_app()
+        out[builder] = next(app.outdir.glob(fname)).read_text(encoding="utf-8")
+        assert "unsupported output format" not in app._warning.getvalue()
+    assert animated in out["html"]
+    assert still not in out["html"]
+    assert f"{{{still}_2_00x}}.png" in out["latex"]
+
+    images = Path(app.srcdir, "ex", "images")
+    assert [p.suffix for p in (images / "thumb").glob("*plot_anim_*")] == [".gif"]
+    rst = (images.parent / "plot_anim.rst").read_text(encoding="utf-8")
+    assert rst.count(":alt: plot anim\n") == 2  # still and other_fig
+    rgb = pytest.importorskip("PIL.Image").open(images / f"{still}.png").convert("RGB")
+    assert rgb.getpixel((0, 0)) == (255, 0, 0)  # figure
+    assert rgb.getpixel((rgb.width // 2, rgb.height // 2)) == (0, 0, 255)  # frame 0

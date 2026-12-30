@@ -496,6 +496,9 @@ def test_image_formats(sphinx_app):
                 # check 2.00x (tests directive)
                 assert file_fname2.is_file(), file_fname2
                 assert want_html in html
+        # the still frame of an animation is only for other builders
+        assert "_still" not in html
+        assert ("new Animation(" in html) == (ex == "plot_animation")
 
 
 def test_repr_html_classes(sphinx_app):

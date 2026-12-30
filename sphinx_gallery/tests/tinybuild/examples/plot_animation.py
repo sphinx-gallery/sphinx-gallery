@@ -29,3 +29,11 @@ ax_1.set(xlim=(0, 1), ylim=(0, 1))
 ani = animation.FuncAnimation(fig_1, _update_line, 25, interval=100, blit=True)
 
 fig_2, ax_2 = plt.subplots(figsize=(5, 5))
+
+# %%
+# ``MatplotlibFormatScraper`` embeds this one as JSHTML rather than saving an MP4.
+
+fig_jshtml, ax_jshtml = plt.subplots()
+ani_jshtml = animation.FuncAnimation(
+    fig_jshtml, lambda num: ax_jshtml.set_title(f"Frame {num}"), 2, init_func=list
+)

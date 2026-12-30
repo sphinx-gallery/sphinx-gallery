@@ -31,6 +31,8 @@ class MatplotlibFormatScraper:
             and gallery_conf["builder_name"] != "latex"
         ):
             kwargs["format"] = "webp"
+        elif "ani_jshtml" in block[1]:
+            gallery_conf = {**gallery_conf, "matplotlib_animations": (True, "jshtml")}
         return matplotlib_scraper(block, block_vars, gallery_conf, **kwargs)
 
 

@@ -2095,6 +2095,9 @@ If you request a format that saves to an external file, you will need the
 `sphinxcontrib-video extension <https://pypi.org/project/sphinxcontrib-video/>`_
 installed in your environment.
 
+Builders that do not produce HTML (e.g., ``latex``, ``text`` or ``man``) show a still
+image of the first frame instead of the animation.
+
 Note that while ``matplotlib_animations`` allows you to set the
 ``rcParams['animation.html']`` globally, setting it inside a code block will
 override the global setting.

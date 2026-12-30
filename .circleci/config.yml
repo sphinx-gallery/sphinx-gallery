@@ -149,6 +149,24 @@ jobs:
           path: mne-python/doc/_build/html/
           destination: docs_mne
 
+  build_docs_mpl:
+    <<: *imageconfig
+    steps:
+      - checkout  # just to get SSH keys set up
+      - attach_workspace:
+          at: ~/
+      - bash_env
+      - run:
+          name: Get Matplotlib doc dependencies
+          command: |
+            sudo apt install -yq --no-install-recommends cm-super dvipng inkscape \
+                texlive-fonts-recommended texlive-latex-extra texlive-latex-recommended
+      - run:
+          command: ./.circleci/build_docs_mpl.sh
+      - store_artifacts:
+          path: matplotlib/doc/build/html/
+          destination: docs_mpl
+
   build_docs_skl:
     <<: *imageconfig
     steps:
@@ -211,6 +229,10 @@ workflows:
           <<: *filter_tags
       # integration tests
       - build_docs_mne:
+          requires:
+            - setup_env
+          <<: *filter_tags
+      - build_docs_mpl:
           requires:
             - setup_env
           <<: *filter_tags

@@ -15,6 +15,13 @@ html:
 
 latexpdf:
 	sphinx-build -b latex -d _build/doctrees . _build/latex
+	@echo "Checking that no figure was dropped from the LaTeX output..."
+	@missing=0; \
+	for path in auto_examples*/images/sphx_glr_*_[0-9][0-9][0-9].*; do \
+		name=$$(basename "$${path%.*}"); \
+		grep -q "$$name" _build/latex/*.tex || { echo "Missing: $$path"; missing=1; }; \
+	done; \
+	exit $$missing
 	@echo "Running LaTeX files through pdflatex..."
 	$(MAKE) -C _build/latex all-pdf
 	@echo "pdflatex finished; the PDF files are in $(BUILDDIR)/latex."
