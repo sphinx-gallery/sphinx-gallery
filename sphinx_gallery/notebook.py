@@ -88,7 +88,12 @@ def convert_code_to_md(text: str) -> str:
         A mostly converted string of markdown text. May contain zero, one,
         or multiple code blocks in code-block format.
     """
-    code_regex = r"[ \t]*\.\. code-block::[ \t]*(\S*)\n[ \t]*\n([ \t]+)"
+    # Option lines such as ``:linenos:`` have no Markdown equivalent and are dropped
+    code_regex = (
+        r"[ \t]*\.\. code-block::[ \t]*(\S*)\n"
+        r"(?:[ \t]+:[\w-]+:.*\n)*"
+        r"[ \t]*\n([ \t]+)"
+    )
     while True:
         code_block = re.search(code_regex, text)
         if not code_block:

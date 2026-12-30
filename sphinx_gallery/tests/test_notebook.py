@@ -91,6 +91,23 @@ def test_code_conversion(backticks):
     assert rst2md(rst, {}, "", {}) == f"{fence}markdown\n{contents}\n{fence}\n"
 
 
+def test_code_conversion_with_options():
+    """Test that `rst2md` converts a code block that has directive options."""
+    rst = textwrap.dedent(
+        """
+        .. code-block:: python
+           :linenos:
+           :emphasize-lines: 2
+
+           x = 1
+           y = 2
+
+        More text
+    """
+    )
+    assert rst2md(rst, {}, "", {}) == "\n```python\nx = 1\ny = 2\n```\nMore text\n"
+
+
 def test_convert(gallery_conf):
     """Test reST conversion to markdown."""
     rst = """hello
