@@ -264,6 +264,34 @@ Some text after.
     )
 
 
+def test_convert_figure(gallery_conf):
+    """Test that captions are kept and that options are valid HTML attributes."""
+    rst = """.. figure:: https://example.com/plot.png
+    :alt: The "raw" data, before
+        and after filtering
+    :width: 200px
+
+    Data from *one* subject.
+
+    The legend can have a second paragraph.
+
+.. figure:: https://example.com/plot.png
+
+    No options.
+
+Some text after.
+"""
+    assert rst2md(rst, gallery_conf, "", {}) == (
+        '<img src="https://example.com/plot.png" alt="The &quot;raw&quot; data, '
+        'before and after filtering" width="200px">\n\n'
+        "Data from *one* subject.\n\n"
+        "The legend can have a second paragraph.\n\n"
+        '<img src="https://example.com/plot.png">\n\n'
+        "No options.\n\n"
+        "Some text after.\n"
+    )
+
+
 def test_headings():
     rst = textwrap.dedent(
         """\

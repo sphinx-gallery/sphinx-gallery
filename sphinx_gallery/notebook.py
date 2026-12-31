@@ -9,6 +9,7 @@ Class that holds the Jupyter notebook information
 import argparse
 import base64
 import copy
+import html
 import json
 import mimetypes
 import os
@@ -254,14 +255,13 @@ def rst2md(
     contents = re.compile(r"^\s*\.\. contents::.*$(\n +:\S+: *$)*\n", flags=re.M)
     text = re.sub(contents, "", text)
 
-    images = re.compile(r"^\.\. image::(.*$)((?:\n +:\S+:.*$)*)\n", flags=re.M)
-    image_opts = re.compile(r"\n +:(\S+): +(.*)$", flags=re.M)
+    # the indented lines after ``image`` and ``figure`` are options and a caption
+    images = re.compile(
+        r"^\.\. (?:image|figure)::(.*)\n((?:(?:[ \t]*\n)*[ \t]+\S.*\n)*)", flags=re.M
+    )
     text = re.sub(
         images,
-        lambda match: '<img src="{}"{}>\n'.format(
-            generate_image_src(match.group(1).strip(), gallery_conf, target_dir),
-            re.sub(image_opts, r' \1="\2"', match.group(2) or ""),
-        ),
+        lambda match: image_fun(match, gallery_conf, target_dir),
         text,
     )
 
@@ -309,6 +309,24 @@ def generate_image_src(
             )
         mime_type = mimetypes.guess_type(full_path)
         return f"data:{mime_type[0]};base64,{data.decode('ascii')}"
+
+
+def image_fun(
+    match: re.Match, gallery_conf: GalleryConfig, target_dir: PathLikeStr
+) -> str:
+    """Helper to turn an ``image`` or ``figure`` directive into an HTML image."""
+    # Options come before the first blank line, and can continue on the next line
+    content = re.sub(r"^[ \t]+$", "", textwrap.dedent(match.group(2)), flags=re.M)
+    options, _, caption = f"\n{content}".partition("\n\n")
+    attributes = "".join(
+        f' {name}="{html.escape(" ".join(value.split()))}"'
+        for name, value in re.findall(
+            r"^:([\w-]+):[ \t]*((?:.+)?(?:\n[ \t]+.*)*)", options, flags=re.M
+        )
+    )
+    src = generate_image_src(match.group(1).strip(), gallery_conf, target_dir)
+    image = f'<img src="{src}"{attributes}>\n'
+    return f"{image}\n{caption.strip()}\n" if caption.strip() else image
 
 
 def jupyter_notebook(
