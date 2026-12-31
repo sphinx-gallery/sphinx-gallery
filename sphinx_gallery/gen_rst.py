@@ -1645,6 +1645,15 @@ def generate_file_rst(
         src_file, return_node=True
     )
     if "tags" in file_conf:
+        # A configuration change can invalidate tags even on a cached example.
+        allowed_tags = gallery_conf["allowed_tags"]
+        if allowed_tags is not None:
+            for tag in file_conf["tags"]:
+                if tag not in allowed_tags:
+                    raise ExtensionError(
+                        f"{src_file}: unknown example tag {tag!r}. "
+                        "Check the spelling or add it to 'allowed_tags'."
+                    )
         out_vars["tags"] = file_conf["tags"]
 
     intro, title = extract_intro_and_title(fname, script_blocks[0].content)

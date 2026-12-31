@@ -85,6 +85,13 @@ def test_bool_eval():
     assert _bool_eval("0") == False
 
 
+@pytest.mark.parametrize("value", ["Map", ["Map", 1]])
+def test_invalid_allowed_tags(value):
+    """An allowlist is a sequence of tag names, not a single string."""
+    with pytest.raises(ConfigError, match="allowed_tags"):
+        _fill_gallery_conf_defaults(dict(allowed_tags=value))
+
+
 @pytest.mark.parametrize(
     "value, expected",
     [

@@ -588,6 +588,22 @@ def test_fail_example(gallery_conf, failing_code, want, log_collector, req_pil):
     assert ex_failing_blocks <= 1, "Did not stop executing script after error"
 
 
+def test_allowed_tags_on_rebuild(gallery_conf, req_pil):
+    """Changing the allowed tags also checks unchanged examples."""
+    gallery_conf.update(image_scrapers=(), reset_modules=())
+    example = [
+        '"""\nTitle\n=====\n\nDescription.\n"""',
+        '# sphinx_gallery_tags = ["Map", "map legend"]',
+        "print(1)",
+    ]
+    gallery_conf["allowed_tags"] = ["Map", "map legend"]
+    assert "Map, map legend" in _generate_rst(gallery_conf, "plot_tags.py", example)
+
+    gallery_conf["allowed_tags"] = ["map", "map legend"]
+    with pytest.raises(ExtensionError, match=r"plot_tags.py.*'Map'"):
+        _generate_rst(gallery_conf, "plot_tags.py", example)
+
+
 def test_stale_codeobj_json_removed(gallery_conf, req_pil):
     """Test the codeobj cache is dropped when no names are identified anymore.
 

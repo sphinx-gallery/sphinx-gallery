@@ -3088,6 +3088,18 @@ This adds the tags to the end of each example, and also adds dynamic
 filtering of the examples on index pages.
 See :ref:`examples-index` for a demonstration.
 
+By default, ``allowed_tags`` is ``None`` and examples can use any tag. To catch
+typos and inconsistent capitalization, list the tags your gallery uses in
+``conf.py``::
+
+    sphinx_gallery_conf = {
+        "allowed_tags": ["Map", "map legend"],
+    }
+
+Matching is case-sensitive. For example, a tag named ``map`` would stop the
+build with an error naming the example and the unknown tag. An empty list
+forbids all tags. Examples without tags are always allowed.
+
 Tags support a wide character set, although some with special meaning
 in HTML documents might not render correctly, specifically ``|`` and
 ``@`` are known not to work well.
