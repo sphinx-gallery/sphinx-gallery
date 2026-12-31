@@ -77,6 +77,17 @@ def directive_fun(match: re.Match, directive: str) -> str:
     )
 
 
+def math_fun(match: re.Match) -> str:
+    """Helper to turn the ``math`` directive into a LaTeX environment."""
+    first, _, rest = match.group(1).partition("\n")
+    # MathJax would typeset option lines such as ``:label: euler`` as text
+    options = re.match(r"(?:[ \t]+:[\w-]+:.*(?:\n|\Z))*", rest)[0]
+    equation = f"{first}\n{rest[len(options) :]}"
+    if re.search(r":no-?wrap:", options):  # the equation has its own environment
+        return textwrap.dedent(equation).strip()
+    return rf"\begin{{align}}{equation.strip()}\end{{align}}"
+
+
 def convert_code_to_md(text: str) -> str:
     """Rewrite code blocks to use Markdown's preferred backtick notation.
 
@@ -222,11 +233,7 @@ def rst2md(
     )
 
     math_eq = re.compile(r"^\.\. math::((?:.+)?(?:\n+^  .+)*)", flags=re.M)
-    text = re.sub(
-        math_eq,
-        lambda match: r"\begin{{align}}{0}\end{{align}}".format(match.group(1).strip()),
-        text,
-    )
+    text = re.sub(math_eq, math_fun, text)
     inline_math = re.compile(r":math:`(.+?)`", re.DOTALL)
     text = re.sub(inline_math, r"$\1$", text)
 

@@ -43,6 +43,23 @@ def test_latex_conversion(gallery_conf):
    \mathcal{G} &= D\end{align}"""
     assert align_eq_jmd == rst2md(align_eq, gallery_conf, "", {})
 
+    label_eq = align_eq.replace("math::\n", "math::\n   :label: energy\n\n")
+    assert align_eq_jmd == rst2md(label_eq, gallery_conf, "", {})
+    label_eq = ".. math:: a = b\n   :label: energy"
+    assert r"\begin{align}a = b\end{align}" == rst2md(label_eq, gallery_conf, "", {})
+
+    # wrapping these in another environment would be an error in LaTeX
+    nowrap_eq = r"""
+.. math::
+   :nowrap:
+
+   \begin{gather}
+      a = b
+   \end{gather}
+"""
+    nowrap_eq_jmd = "\n\\begin{gather}\n   a = b\n\\end{gather}\n"
+    assert nowrap_eq_jmd == rst2md(nowrap_eq, gallery_conf, "", {})
+
 
 @pytest.mark.parametrize("backticks", ["```", "````", "`````"])
 def test_code_conversion(backticks):
