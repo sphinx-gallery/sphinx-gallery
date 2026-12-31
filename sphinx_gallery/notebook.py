@@ -16,7 +16,6 @@ import re
 import sys
 import textwrap
 from collections import defaultdict
-from functools import partial
 from itertools import count
 from pathlib import Path
 from typing import Any, TypeAlias
@@ -63,17 +62,43 @@ def jupyter_notebook_skeleton() -> NotebookContent:
     return notebook_skeleton
 
 
-def directive_fun(match: re.Match, directive: str) -> str:
-    """Helper to fill in directives."""
-    directive_to_alert = dict(note="info", warning="danger")
+# Admonition directives, with the Bootstrap alert class that Jupyter shows them in
+_ADMONITION_ALERTS = {
+    "admonition": "info",
+    "attention": "warning",
+    "caution": "warning",
+    "danger": "danger",
+    "error": "danger",
+    "hint": "success",
+    "important": "info",
+    "note": "info",
+    "seealso": "info",
+    "tip": "success",
+    "warning": "danger",
+}
+_ADMONITION_RE = re.compile(
+    rf"^\.\. ({'|'.join(_ADMONITION_ALERTS)})::((?:.+)?(?:\n+^  .+)*)", flags=re.M
+)
+
+
+def admonition_fun(match: re.Match) -> str:
+    """Helper to turn an admonition directive into an alert box."""
+    directive, content = match.groups()
+    first, _, rest = content.partition("\n")
+    first = first.strip()
+    title = "See also" if directive == "seealso" else directive.capitalize()
+    if directive == "admonition" and first:
+        title, first = first, ""
+    # Option lines such as ``:class: dropdown`` have no equivalent and are dropped
+    rest = re.sub(r"\A(?:[ \t]+:[\w-]+:.*(?:\n|\Z))+", "", rest)
     # The body is parsed as Markdown, where a line indented by 4+ spaces after a
     # blank line is a code block, so drop the rST indentation. The first line may
     # start on the directive line itself (``.. note:: text``) and is unindented.
-    first, _, rest = match.group(1).partition("\n")
-    body = f"{first.strip()}\n{textwrap.dedent(rest)}".strip()
+    body = f"{first}\n{textwrap.dedent(rest)}".strip()
+    body = _ADMONITION_RE.sub(admonition_fun, body)
     # no <p>: the body can contain block content (e.g. a nested code-block)
     return '<div class="alert alert-{}"><h4>{}</h4>\n\n{}\n\n</div>'.format(
-        directive_to_alert[directive], directive.capitalize(), body
+        _ADMONITION_ALERTS[directive], title, body
     )
 
 
@@ -230,12 +255,7 @@ def rst2md(
     inline_math = re.compile(r":math:`(.+?)`", re.DOTALL)
     text = re.sub(inline_math, r"$\1$", text)
 
-    directives = ("warning", "note")
-    for directive in directives:
-        directive_re = re.compile(
-            r"^\.\. %s::((?:.+)?(?:\n+^  .+)*)" % directive, flags=re.M
-        )
-        text = re.sub(directive_re, partial(directive_fun, directive=directive), text)
+    text = _ADMONITION_RE.sub(admonition_fun, text)
 
     # targets defined in the block itself take precedence over the ones from conf.py
     targets = {**gallery_conf.get("rst_link_targets", {}), **_parse_link_targets(text)}
