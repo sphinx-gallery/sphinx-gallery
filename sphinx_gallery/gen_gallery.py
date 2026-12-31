@@ -96,6 +96,7 @@ class DefaultResetArgv:
 DEFAULT_GALLERY_CONF = {
     "filename_pattern": re.escape(os.sep) + "plot",
     "ignore_pattern": r"__init__\.py",
+    "allowed_tags": None,
     "examples_dirs": os.path.join("..", "examples"),
     "example_extensions": {".py"},
     "filetype_parsers": {},
@@ -571,6 +572,13 @@ def _fill_gallery_conf_defaults(
                 "'binder' or 'jupyterlite'. Set 'binder': {} and 'jupyterlite': "
                 "None to disable them."
             )
+
+    _check_config_type(gallery_conf, "allowed_tags", (list, tuple), allow_none=True)
+    allowed_tags = gallery_conf["allowed_tags"]
+    if allowed_tags is not None and not all(
+        isinstance(tag, str) for tag in allowed_tags
+    ):
+        raise ConfigError("'allowed_tags' must contain only strings.")
 
     # css
     _check_config_type(gallery_conf, "css", (list, tuple), str_to_list=True)
