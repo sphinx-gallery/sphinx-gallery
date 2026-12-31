@@ -183,6 +183,37 @@ def test_convert_note_with_multiple_paragraphs(gallery_conf):
     )
 
 
+def test_convert_admonitions(gallery_conf):
+    """Test that all admonitions, titles, options and nesting are converted."""
+    rst = """.. admonition:: Before you start
+    :class: dropdown
+
+    Install the data.
+
+    .. tip:: Use a cache.
+
+.. seealso::
+
+    :ref:`other_example`
+
+.. topic:: Not an admonition
+
+    Text
+"""
+    assert rst2md(rst, gallery_conf, "", {}) == (
+        '<div class="alert alert-info"><h4>Before you start</h4>\n\n'
+        "Install the data.\n\n"
+        '<div class="alert alert-success"><h4>Tip</h4>\n\n'
+        "Use a cache.\n\n"
+        "</div>\n\n"
+        "</div>\n\n"
+        '<div class="alert alert-info"><h4>See also</h4>\n\n'
+        "`other_example`\n\n"
+        "</div>\n\n"
+        ".. topic:: Not an admonition\n\n    Text\n"
+    )
+
+
 def test_link_targets(gallery_conf):
     """Test that references to hyperlink targets become links (gh-1202)."""
     gallery_conf = gallery_conf.copy()
