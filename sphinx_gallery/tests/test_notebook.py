@@ -107,6 +107,10 @@ def test_code_conversion_with_options():
     )
     assert rst2md(rst, {}, "", {}) == "\n```python\nx = 1\ny = 2\n```\nMore text\n"
 
+    # An example of the directive itself should keep its options verbatim.
+    example = ".. code-block:: rst\n\n" + textwrap.indent(rst.strip(), "   ")
+    assert rst2md(example, {}, "", {}) == f"```rst\n{rst.strip()}\n```\n"
+
 
 def test_convert(gallery_conf):
     """Test reST conversion to markdown."""
