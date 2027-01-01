@@ -89,15 +89,13 @@ def convert_code_to_md(text: str) -> str:
         or multiple code blocks in code-block format.
     """
     # Option lines such as ``:linenos:`` have no Markdown equivalent and are dropped
-    code_regex = (
+    code_regex = re.compile(
         r"[ \t]*\.\. code-block::[ \t]*(\S*)\n"
         r"(?:[ \t]+:[\w-]+:.*\n)*"
         r"[ \t]*\n([ \t]+)"
     )
-    while True:
-        code_block = re.search(code_regex, text)
-        if not code_block:
-            break
+    pos = 0
+    while code_block := code_regex.search(text, pos):
         indent = code_block.group(2)
         start_index = code_block.span()[1] - len(indent)
 
@@ -109,7 +107,9 @@ def convert_code_to_md(text: str) -> str:
         contents = textwrap.dedent(text[start_index:end_index]).rstrip()
         fence = "`" * max(3, max(map(len, re.findall(r"`+", contents)), default=0) + 1)
         new_code = f"{fence}{code_block.group(1)}\n{contents}\n{fence}\n"
-        text = text[: code_block.span()[0]] + new_code + text[end_index:]
+        text = text[: code_block.start()] + new_code + text[end_index:]
+        # The fenced example may itself contain a literal code-block directive.
+        pos = code_block.start() + len(new_code)
     return text
 
 
