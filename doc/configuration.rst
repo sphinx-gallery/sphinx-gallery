@@ -470,6 +470,7 @@ MD5 hash of each example will be checked against the MD5 hash (saved to disk
 as ``<filename>.md5`` in the generated directory) that the example file had
 during the first build. These will match and thus the example will be
 determined to be "stale", and it will not be rebuilt by Sphinx-Gallery.
+An example is also regenerated if any of its generated output files are missing.
 This design feature allows for more rapid documentation iteration by only
 rebuilding examples when they change.
 

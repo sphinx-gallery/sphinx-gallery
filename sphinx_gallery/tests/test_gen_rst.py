@@ -608,6 +608,123 @@ def test_stale_codeobj_json_removed(gallery_conf, req_pil):
     assert not codeobj.is_file()
 
 
+def test_md5_written_after_outputs(gallery_conf, req_pil):
+    """Do not cache md5 until all generated outputs have been written."""
+    gallery_conf.update(
+        image_scrapers=(),
+        reset_modules=(),
+        default_thumb_file="non-existing.png",
+        download_examples=True,
+    )
+    examples_dir = Path(gallery_conf["examples_dir"])
+    gallery_dir = Path(gallery_conf["gallery_dir"])
+    (examples_dir / "plot_recover.py").write_text(
+        '"""\nRecover\n=======\n"""\nprint(6 * 7)\n',
+        encoding="utf-8",
+    )
+    md5_file = gallery_dir / "plot_recover.py.md5"
+
+    with pytest.raises(FileNotFoundError):
+        sg.generate_file_rst("plot_recover.py", gallery_dir, examples_dir, gallery_conf)
+    assert not md5_file.is_file()
+
+    gallery_conf["default_thumb_file"] = None
+    _, _, _, out_vars = sg.generate_file_rst(
+        "plot_recover.py", gallery_dir, examples_dir, gallery_conf
+    )
+    assert "passing" in out_vars
+    assert md5_file.is_file()
+
+
+def test_rebuild_on_missing_outputs(gallery_conf, req_pil):
+    """Regenerate cached examples when expected outputs vanish, dropping old md5."""
+    gallery_conf.update(
+        image_scrapers=(),
+        reset_modules=(),
+        default_thumb_file=None,
+        download_examples=True,
+    )
+    examples_dir = Path(gallery_conf["examples_dir"])
+    gallery_dir = Path(gallery_conf["gallery_dir"])
+    (examples_dir / "plot_recover.py").write_text(
+        '"""\nRecover\n=======\n"""\nprint(6 * 7)\n',
+        encoding="utf-8",
+    )
+    md5_file = gallery_dir / "plot_recover.py.md5"
+    rst_file = gallery_dir / "plot_recover.rst"
+
+    _, _, _, out_vars = sg.generate_file_rst(
+        "plot_recover.py", gallery_dir, examples_dir, gallery_conf
+    )
+    assert "passing" in out_vars
+    assert md5_file.is_file()
+    assert "42" in rst_file.read_text(encoding="utf-8")
+
+    for rel in (
+        "plot_recover.ipynb",
+        "plot_recover.zip",
+        "plot_recover.rst",
+        "images/thumb/sphx_glr_plot_recover_thumb.png",
+    ):
+        (gallery_dir / rel).unlink()
+        _, _, _, out_vars = sg.generate_file_rst(
+            "plot_recover.py", gallery_dir, examples_dir, gallery_conf
+        )
+        assert "passing" in out_vars
+        assert "stale" not in out_vars
+        assert (gallery_dir / rel).is_file()
+
+    _, _, _, out_vars = sg.generate_file_rst(
+        "plot_recover.py", gallery_dir, examples_dir, gallery_conf
+    )
+    assert "stale" in out_vars
+
+    # Missing output during a non-executing rebuild (e.g. make html-noplot)
+    # must drop the old md5 so the next full build executes the example again.
+    (gallery_dir / "plot_recover.ipynb").unlink()
+    gallery_conf["plot_gallery"] = False
+    _, _, _, out_vars = sg.generate_file_rst(
+        "plot_recover.py", gallery_dir, examples_dir, gallery_conf
+    )
+    assert "stale" not in out_vars
+    assert "passing" not in out_vars
+    assert (gallery_dir / "plot_recover.ipynb").is_file()
+    assert not md5_file.is_file()
+    assert "42" not in rst_file.read_text(encoding="utf-8")
+
+    gallery_conf["plot_gallery"] = True
+    _, _, _, out_vars = sg.generate_file_rst(
+        "plot_recover.py", gallery_dir, examples_dir, gallery_conf
+    )
+    assert "passing" in out_vars
+    assert "stale" not in out_vars
+    assert md5_file.is_file()
+    assert "42" in rst_file.read_text(encoding="utf-8")
+
+    # An interrupted regeneration must not leave the old md5 behind either.
+    (gallery_dir / "plot_recover.ipynb").unlink()
+    gallery_conf["default_thumb_file"] = "non-existing.png"
+    with pytest.raises(FileNotFoundError):
+        sg.generate_file_rst("plot_recover.py", gallery_dir, examples_dir, gallery_conf)
+    assert not md5_file.is_file()
+
+    gallery_conf["default_thumb_file"] = None
+    _, _, _, out_vars = sg.generate_file_rst(
+        "plot_recover.py", gallery_dir, examples_dir, gallery_conf
+    )
+    assert "passing" in out_vars
+    assert md5_file.is_file()
+    assert (gallery_dir / "plot_recover.ipynb").is_file()
+
+    gallery_conf["download_examples"] = False
+    (gallery_dir / "plot_recover.ipynb").unlink()
+    (gallery_dir / "plot_recover.zip").unlink()
+    _, _, _, out_vars = sg.generate_file_rst(
+        "plot_recover.py", gallery_dir, examples_dir, gallery_conf
+    )
+    assert "stale" in out_vars
+
+
 def _generate_rst(gallery_conf, fname, content):
     """Return the reST text of a given example content.
 

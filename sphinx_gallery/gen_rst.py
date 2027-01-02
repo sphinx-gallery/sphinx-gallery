@@ -1444,10 +1444,6 @@ def execute_script(
     script_vars["memory_delta"] = max(script_vars["memory_delta"])
     if script_vars["execute_script"]:
         script_vars["memory_delta"] -= memory_start
-        # Write md5 checksum if the example was meant to run (no-plot
-        # shall not cache md5sum) and has built correctly
-        with open(script_vars["target_file"] + ".md5", "w") as file_cs:
-            file_cs.write(get_md5sum(script_vars["target_file"], mode="t"))
         script_vars["passing"] = True
 
     return output_blocks, time_elapsed
@@ -1591,6 +1587,22 @@ def _get_backreferences(
     return backrefs
 
 
+def _has_missing_outputs(target_file: Path, gallery_conf: GalleryConfig) -> bool:
+    """Return True if expected generated outputs for a cached example are missing."""
+    thumb, _ = _find_image_ext(
+        target_file.parent
+        / "images"
+        / "thumb"
+        / f"sphx_glr_{target_file.stem}_thumb.png"
+    )
+    required = [target_file.with_suffix(".rst"), thumb]
+    if gallery_conf["download_examples"]:
+        required.append(target_file.with_suffix(".zip"))
+        if target_file.suffix in gallery_conf["notebook_extensions"]:
+            required.append(target_file.with_suffix(".ipynb"))
+    return any(not path.is_file() for path in required)
+
+
 def generate_file_rst(
     fname: PathLikeStr,
     target_dir: PathLikeStr,
@@ -1654,11 +1666,17 @@ def generate_file_rst(
     if md5sum_is_current(target_file, mode="t"):
         do_return = True
         logger.debug(f"md5sum is current: {target_file}")
-        if executable:
-            if gallery_conf["run_stale_examples"]:
-                do_return = False
-            else:
-                out_vars["stale"] = str(target_file)
+        if executable and gallery_conf["run_stale_examples"]:
+            do_return = False
+        elif _has_missing_outputs(target_file, gallery_conf):
+            logger.debug(f"regenerating due to missing outputs: {target_file}")
+            # Drop the old md5 before regenerating so a non-executing build
+            # (e.g. plot_gallery=False) or an interrupted rebuild cannot leave
+            # stale unexecuted outputs marked complete.
+            Path(f"{target_file}.md5").unlink(missing_ok=True)
+            do_return = False
+        elif executable:
+            out_vars["stale"] = str(target_file)
         if do_return:
             # the example is not re-run, so recover its backreferences and cost from
             # the caches -- otherwise every rebuild empties backreferences_all.json and
@@ -1717,10 +1735,6 @@ def generate_file_rst(
     memory_used = memory_base + cast(float, script_vars["memory_delta"])
     if not executable:
         time_elapsed = memory_used = 0.0  # don't let the output change
-    if script_vars.get("passing"):
-        # cached alongside the md5, so a build that skips this example can still
-        # report its last measured cost rather than zeros
-        _write_cached_cost(target_file, (time_elapsed, memory_used))
     save_rst_example(
         example_rst,
         target_file,
@@ -1753,6 +1767,13 @@ def generate_file_rst(
         node,
         target_file,
     )
+    if script_vars.get("passing"):
+        # Write md5 checksum and cached cost only after all outputs have been
+        # written so a crash during post-processing does not mark the example
+        # complete.
+        _write_cached_cost(target_file, (time_elapsed, memory_used))
+        with open(f"{target_file}.md5", "w") as file_cs:
+            file_cs.write(get_md5sum(target_file, mode="t"))
     for key in ("passing", "formatted_exception"):
         if key in script_vars:
             out_vars[key] = script_vars[key]
